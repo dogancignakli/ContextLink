@@ -11,7 +11,7 @@ from contextlink.store import Store
 from contextlink.transcripts import attach_file
 
 
-def start(home, client, space="demo", read_only=False, model_directory=None):
+def start(home, client, space="demo", read_only=False, model_directory=None, *, manual_save=False):
     args = [
         "-I",
         "-m",
@@ -30,6 +30,8 @@ def start(home, client, space="demo", read_only=False, model_directory=None):
     ]
     if read_only:
         args.append("--read-only")
+    if manual_save:
+        args.append("--manual-save")
     return Client(StdioServerParameters(command=sys.executable, args=args), read_timeout_seconds=10)
 
 
@@ -39,9 +41,44 @@ async def call(client, name, **kwargs):
     return result.structured_content
 
 
+def test_manual_save_instructions_and_explicit_handoff(tmp_path):
+    async def run():
+        async with start(tmp_path, "codex", manual_save=True) as writer:
+            rule = "current user explicitly requests"
+            assert rule in writer.instructions
+            assert "Before yielding" not in writer.instructions
+            tools = {t.name: t for t in (await writer.list_tools()).tools}
+            for name in ("remember", "save_handoff"):
+                assert rule in tools[name].description
+                assert tools[name].annotations.read_only_hint is False
+            assert "unique key" in tools["remember"].description
+            assert "latest topic head" in tools["save_handoff"].description
+            assert (await call(writer, "resume"))["head"] == 0
+            assert (await call(writer, "history"))["events"] == []
+            note = await call(writer, "remember", key="note", text="Wait for the review.")
+            handoff = await call(
+                writer,
+                "save_handoff",
+                key="next",
+                text="Review pending.",
+                expected_head=note["id"],
+                references=[note["id"]],
+            )
+        async with start(tmp_path, "claude", manual_save=True) as reader:
+            assert rule in reader.instructions
+            state = await call(reader, "resume")
+            assert state["head"] == state["handoff"]["id"] == handoff["id"]
+            assert state["handoff"]["references"] == [note["id"]]
+            assert len((await call(reader, "history"))["events"]) == 2
+
+    asyncio.run(run())
+
+
 def test_two_way_handoff(tmp_path):
     async def run():
         async with start(tmp_path, "codex") as a, start(tmp_path, "claude") as b:
+            assert "Before yielding" in a.instructions
+            assert "current user explicitly requests" not in a.instructions
             assert {t.name for t in (await a.list_tools()).tools} == {
                 "resume",
                 "topics",
@@ -92,6 +129,7 @@ def test_two_way_handoff(tmp_path):
             assert [e["source"] for e in delta["events"]] == ["claude"]
             assert (await call(a, "resume"))["head"] == second["id"]
         async with start(tmp_path, "reader", read_only=True) as c:
+            assert "Before yielding" not in c.instructions
             assert not {t.name for t in (await c.list_tools()).tools} & {"remember", "save_handoff"}
             assert (await call(c, "topics"))["topics"][0]["head"] == second["id"]
             assert (await call(c, "resume"))["handoff"]["source"] == "claude"

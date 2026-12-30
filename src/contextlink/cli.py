@@ -53,7 +53,8 @@ def parser() -> argparse.ArgumentParser:
     search.add_argument("--explain", action="store_true")
     serve = cmd.add_parser("serve", help="Start an MCP stdio server")
     serve.add_argument("--client", required=True, help="Trusted source label for writes")
-    serve.add_argument("--read-only", action="store_true")
+    access = serve.add_mutually_exclusive_group()
+    access.add_argument("--read-only", action="store_true")
     resume = cmd.add_parser("resume", help="Read the latest handoff and recent changes")
     resume.add_argument("--topic", default="main")
     verify = cmd.add_parser("verify", help="Check DB integrity, content hashes and search index")
@@ -72,11 +73,18 @@ def parser() -> argparse.ArgumentParser:
     add.add_argument("--topic", default="main")
     config = cmd.add_parser("config", help="Print settings fragments without installing them")
     config.add_argument("--out", type=Path, help="Write fragments to a NEW staging directory")
-    config.add_argument(
+    recording = config.add_mutually_exclusive_group()
+    recording.add_argument(
         "--capture",
         action="store_true",
         help="Include automatic public transcript capture commands",
     )
+    for group in (access, recording):
+        group.add_argument(
+            "--manual-save",
+            action="store_true",
+            help="Instruct the assistant to save notes and handoffs only on explicit request",
+        )
     receive = cmd.add_parser("hook", help="Process a local client hook on stdin")
     load = cmd.add_parser("import", help="Ingest an explicitly selected JSONL session")
     load.add_argument("file", type=Path)
@@ -123,6 +131,7 @@ def run(args: argparse.Namespace) -> dict | None:
                 args.include_tools,
                 args.model_dir,
                 args.encoder,
+                manual_save=args.manual_save,
             )
             if args.out is None:
                 return fragments
@@ -162,9 +171,13 @@ def run(args: argparse.Namespace) -> dict | None:
                 background=True,
             )
             try:
-                build_server(store, args.client, read_only=args.read_only, engine=engine).run(
-                    transport="stdio"
-                )
+                build_server(
+                    store,
+                    args.client,
+                    read_only=args.read_only,
+                    manual_save=args.manual_save,
+                    engine=engine,
+                ).run(transport="stdio")
             finally:
                 engine.close()
             return None

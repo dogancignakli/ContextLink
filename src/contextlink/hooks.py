@@ -23,7 +23,11 @@ def templates(
     include_tools: bool,
     model_dir: Path | None = None,
     encoder: str | None = None,
+    *,
+    manual_save: bool = False,
 ) -> Json:
+    if manual_save and capture:
+        raise ValueError("Manual saving cannot generate automatic capture hooks.")
     base = [
         sys.executable,
         "-I",
@@ -38,6 +42,8 @@ def templates(
     if encoder:
         model_args.extend(["--encoder", encoder])
     server = base + model_args + ["serve", "--client", client]
+    if manual_save:
+        server.append("--manual-save")
     result = {}
     if client == "codex":
         result[".codex/config.toml"] = (

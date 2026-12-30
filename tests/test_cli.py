@@ -48,6 +48,25 @@ def test_config_is_explicit_and_refuses_existing_files(tmp_path):
     assert not list(project.iterdir())
 
 
+@pytest.mark.parametrize("client", ["codex", "claude"])
+def test_manual_save_config_has_no_capture_hooks(tmp_path, client):
+    args = ("config", "--client", client, "--project", tmp_path, "--manual-save")
+    settings = cli(tmp_path, *args)
+    if client == "codex":
+        assert list(settings) == [".codex/config.toml"]
+        server = tomllib.loads(settings[".codex/config.toml"])["mcp_servers"]["contextlink"]
+    else:
+        assert list(settings) == [".mcp.json"]
+        server = settings[".mcp.json"]["mcpServers"]["contextlink"]
+    assert server["args"][-4:] == ["serve", "--client", client, "--manual-save"]
+    assert "--capture" in cli(tmp_path, *args, "--capture", ok=False)
+    assert "--capture" in cli(tmp_path, *args, "--include-tools", ok=False)
+    assert "--read-only" in cli(
+        tmp_path, "serve", "--client", client, "--manual-save", "--read-only", ok=False
+    )
+    assert not (tmp_path / "local").exists()
+
+
 def test_nonexistent_and_unknown_transcript_do_not_claim_success(tmp_path):
     assert "No existing" in cli(tmp_path, "verify", ok=False)
     assert not (tmp_path / "local").exists()

@@ -57,6 +57,26 @@ Sadece ilgili bölümü hedef projenin ayarlarıyla birleştirin. Komutlar Pytho
 
 Yalnızca inceleme yapan istemciler için sunucu komutuna `--read-only` eklenebilir. Bu seçenek `remember` ve `save_handoff` araçlarını kaldırır. Ayrı çalışan kayıt hook’larının davranışını değiştirmez.
 
+## Yalnızca açık istekle not ve özet kaydetme
+
+Varsayılan sunucu talimatı, asistanın önemli bir ilerleme sonrasında devir özeti bırakmasını ister. Kaydın zamanını kendiniz belirlemek için iki istemcinin ayarlarını da `--manual-save` ile üretin.
+
+```sh
+uv run --frozen contextlink --space demo config --client codex --project . --manual-save
+uv run --frozen contextlink --space demo config --client claude --project . --manual-save
+```
+
+Bu seçenek `serve` komutuna da doğrudan verilebilir. Yeni bir oturumda iki istemcinin aynı alanı kullandığını `resume` ile doğrulayın. İlk açılışta `head=0` ve `handoff=null` normaldir.
+
+| İstek | Beklenen işlem |
+|---|---|
+| “Şunu ContextLink’e not et. Rapor için onay bekliyoruz.” | `remember` belirtilen notu ekler. |
+| “Burada duralım. ContextLink’e devret.” | Asistan `resume` ile sürümü kontrol eder, hedefi, ilerlemeyi, açık soruları ve sonraki adımı `save_handoff` ile kaydeder. |
+| “ContextLink’ten devral. Son kararı ve açık soruyu özetle.” | İkinci istemci `resume` ile özeti alır ve gerektiğinde `read_event` ile kaynakları açar. |
+| “ContextLink’te rapor onayını ara.” | `search` ilgili kayıtları bulur. Bulunan not kendi başına onay sayılmaz. |
+
+`--manual-save` kayıt koşulunu MCP talimatlarında ve iki yazma aracının açıklamasında belirtir. Araçlar çağrılabilir kalır. Her yazmada insan onayı gerekiyorsa istemcide bu iki araç için izin denetimi yapılandırın. `config` bu seçenekle `--capture` kullanımını reddeder. Önceden kurulmuş kayıt hook’ları ayrıca kaldırılmalıdır.
+
 ## İsteğe bağlı konuşma kaydı
 
 MCP bağlantısı tek başına konuşma dökümlerini arşivlemez. Otomatik kayıt etkinleştirildiğinde oturumun daha önce yazılmış satırları da içe alınabilir. Kapsamı önce hassas veri içermeyen bir projede doğrulayın.
