@@ -6,7 +6,7 @@ ContextLink lets you start a task in Codex, continue it in Claude Code, and swit
 
 Suppose a report’s publication date changes after one assistant writes a summary. The next assistant can follow the correction back to the original decision. If another client adds information while a handoff is being prepared, ContextLink rejects the stale summary so the author can review the update.
 
-**Guides in Turkish** · [Setup and operations](docs/kurulum.md) · [Architecture and design decisions](docs/mimari.md) · [Tests and benchmarks](docs/olcumler.md)
+[Setup and operations](docs/setup.md) · [Architecture and design decisions](docs/architecture.md) · [Tests and benchmarks](docs/benchmarks.md)
 
 ## Quick start
 

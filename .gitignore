@@ -38,6 +38,7 @@ build/
 
 # Local-only study materials
 /docs/arama.md
+/docs/search-walkthrough.md
 /examples/
 learning/
 ogrenme/

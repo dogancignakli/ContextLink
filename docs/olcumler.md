@@ -1,5 +1,7 @@
 # Test ve performans raporu
 
+[English](benchmarks.md) · **Türkçe** · [ContextLink](../README.tr.md)
+
 **ContextLink 0.2.0 · 30 Aralık 2026 (UTC)**
 
 Varsayılan yapılandırma BGE-M3, SQLite FTS5 ve NumPy ile tam vektör taramasını birleştirir. BGE-M3 karma arşivde 16 sorgunun 14’ünde doğru kaydı ilk sıraya getirdi. E5-small aynı koşulda 9 kaydı ilk sıraya getirdi ve daha düşük gecikme sağladı. PR numaralarında her iki hibrit yapılandırma da 100 kaydın tamamını doğru eşleştirdi.
@@ -15,7 +17,7 @@ Varsayılan yapılandırma BGE-M3, SQLite FTS5 ve NumPy ile tam vektör taramas�
 | 3.14.7 | E5-small | 63 | 0 | 0 |
 | 3.12.14 | BGE-M3 | 62 | 1 | 0 |
 
-Dört test doğrulanmış model dosyalarıyla çalışır. Python 3.12’de standart kütüphanede `compression.zstd` bulunmadığından sıkıştırılmış döküm senaryosu atlandı. Satırlar aynı test paketinin farklı koşullardaki çalıştırmalarıdır.
+Tablo, ölçüm tarihinde aynı test paketinin farklı koşullardaki sonuçlarını gösterir. Sonradan eklenen testler nedeniyle güncel toplam değişebilir. Dört test doğrulanmış model dosyalarıyla çalışır. Python 3.12’de standart kütüphanede `compression.zstd` bulunmadığından sıkıştırılmış döküm senaryosu atlandı.
 
 - [MCP testleri](../tests/test_mcp.py) ayrı süreçlerle çift yönlü devri, eski özetin reddini, salt okunur erişimi, ekleri ve çalışma alanı ayrımını sınar.
 - [Kayıt](../tests/test_store.py) ve [aktarım](../tests/test_capture.py) testleri aynı içeriğin tekrar gelmesini, kesintiden sonra devamı ve veri bütünlüğünü denetler.

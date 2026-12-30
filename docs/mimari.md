@@ -1,5 +1,7 @@
 # Mimari ve teknik kararlar
 
+[English](architecture.md) · **Türkçe** · [ContextLink](../README.tr.md)
+
 ContextLink, aynı makinede çalışan MCP istemcilerinin bir projeyi devralırken başvurabileceği ortak bir kayıt tutar. Her devir özeti ilgili mesajlara, eklere ve düzeltmelere bağlanabilir. İstemciler aynı olguları farklı biçimlerde yorumlayabildiği için sistem hem kaynağı hem de yorumu saklar.
 
 ## Veri akışı

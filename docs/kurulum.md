@@ -1,5 +1,7 @@
 # Kurulum ve işletim
 
+[English](setup.md) · **Türkçe** · [ContextLink](../README.tr.md)
+
 ## Gereksinimler
 
 Proje [uv](https://docs.astral.sh/uv/) ile yönetilir. Önerilen sürüm Python 3.14’tür. Python 3.12 ve 3.13 düz JSONL dosyalarını destekler. Sıkıştırılmış `.jsonl.zst` aktarımı Python 3.14 veya üzerini gerektirir. SQLite derlemesinde FTS5 etkin olmalıdır. Aşağıdaki komutlar depo kökünde, Bash veya Zsh ile çalıştırılır.
@@ -66,7 +68,9 @@ uv run --frozen contextlink --space demo config --client codex --project . --man
 uv run --frozen contextlink --space demo config --client claude --project . --manual-save
 ```
 
-Bu seçenek `serve` komutuna da doğrudan verilebilir. Yeni bir oturumda iki istemcinin aynı alanı kullandığını `resume` ile doğrulayın. İlk açılışta `head=0` ve `handoff=null` normaldir.
+`--out` verilmediğinde bu komutlar ayarları JSON olarak ekrana yazdırır. Bağlantıyı önceden kurduysanız not kaydedecek her istemcide ContextLink sunucusunun `args` dizisinin sonuna `"--manual-save"` ekleyin. Bu seçeneği doğrudan `serve` komutuna da verebilirsiniz. Sunucu `--manual-save` ile `--read-only` seçeneklerini birlikte kabul etmez.
+
+Her iki istemcide yeni bir oturum açın ve aynı alanı kullandıklarını `resume` ile doğrulayın. Boş bir alanda `head=0` ve `handoff=null` normaldir.
 
 | İstek | Beklenen işlem |
 |---|---|
@@ -80,6 +84,8 @@ Bu seçenek `serve` komutuna da doğrudan verilebilir. Yeni bir oturumda iki ist
 ## İsteğe bağlı konuşma kaydı
 
 MCP bağlantısı tek başına konuşma dökümlerini arşivlemez. Otomatik kayıt etkinleştirildiğinde oturumun daha önce yazılmış satırları da içe alınabilir. Kapsamı önce hassas veri içermeyen bir projede doğrulayın.
+
+Aşağıdaki komutlarda istemci ayarlarını oluştururken tanımladığınız `PROJECT` ve `STAGE` değişkenlerini kullanın.
 
 ```sh
 uv run --frozen contextlink --space demo config --client codex --project "$PROJECT" --capture --out "$STAGE/codex-capture"
@@ -111,7 +117,7 @@ uv run --frozen contextlink --space demo attach --key attachment-1 /path/to/repo
 
 `audit` kaynak dosyayı kayıtlı aktarım ayarlarıyla yeniden okur. Desteklenen içeriği, sıralamayı, ekleri ve üst veriyi karşılaştırır. İlk uyuşmazlıkta satır numarasını bildirir. Kaynak dosya kısalmış veya yeniden yazılmışsa eski kaydı koruyarak farklı bir oturum kimliği kullanın.
 
-Ek başına üst sınır 32 MiB’tır. `view_image` en fazla 4 MiB büyüklüğünde PNG, JPEG ve WebP içeriklerini gösterir. `read_attachment` bayt konumlarıyla sayfalama yapar. Her parçanın Base64 içeriğini ayrı çözerek baytları sırasıyla birleştirin. Harici bağlantılar otomatik açılmaz. Özgün dosya sonradan sağlanırsa `attach` ile arşivlenebilir ve ilgili `gap` kaydına bir düzeltme bağlanabilir.
+Ek başına üst sınır 32 MiB’tır. `view_image` en fazla 4 MiB büyüklüğünde PNG, JPEG, GIF ve WebP içeriklerini gösterir. `read_attachment` bayt konumlarıyla sayfalama yapar. Her parçanın Base64 içeriğini ayrı çözerek baytları sırasıyla birleştirin. Harici bağlantılar otomatik açılmaz. Özgün dosya sonradan sağlanırsa `attach` ile arşivlenebilir ve ilgili `gap` kaydına bir düzeltme bağlanabilir.
 
 ## İndeks yönetimi
 
@@ -146,6 +152,6 @@ uv run --frozen contextlink --space demo-restored restore "$SNAPSHOT_DIR/demo.sq
 uv run --frozen contextlink --space demo-restored verify --strict
 ```
 
-Bu örnek geçici bir dizinde geri yükleme provası yapar. Kalıcı yedekler için ayrı ve erişimi kısıtlanmış bir depolama konumu seçin. `backup`, [SQLite Online Backup API](https://www.sqlite.org/backup.html) ile tutarlı bir kopya oluşturur ve asıl kayıtları denetler. Açık veritabanının yalnızca ana dosyasını kopyalamak WAL dosyasındaki değişiklikleri dışarıda bırakabilir. `restore` yeni bir çalışma alanı gerektirir.
+Bu örnek yedeği geçici bir dizine yazar. `restore` geri yüklenen `demo-restored` alanını yapılandırılmış veri dizininde oluşturur ve yeni bir alan adı gerektirir. Kalıcı yedekler için ayrı ve erişimi kısıtlanmış bir depolama konumu seçin. `backup`, [SQLite Online Backup API](https://www.sqlite.org/backup.html) ile tutarlı bir kopya oluşturur ve asıl kayıtları denetler. Açık veritabanının yalnızca ana dosyasını kopyalamak WAL dosyasındaki değişiklikleri dışarıda bırakabilir.
 
 `verify` SQLite tutarlılığını, kayıt sırasını, içerik özetlerini, FTS metnini, ekleri ve mevcut vektör bloklarını doğrular. `--strict` bilinen eksikler, atlanan araç kayıtları veya kayıt hataları için de başarısızlık döndürür. İstemcinin hiç sağlamadığı içeriği bu denetimle doğrulamak mümkün değildir.

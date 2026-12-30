@@ -4,7 +4,7 @@ ContextLink is a local Python MCP server for sharing work across assistants. Kee
 
 ## Project Structure
 
-Start with the [architecture](docs/mimari.md) and [setup guide](docs/kurulum.md). In `src/contextlink/`, `cli.py` handles commands and `server.py` exposes MCP over stdio. Keep events and FTS5 in `store.py`, snapshots in `backup.py`, and client adapters in `hooks.py` and `transcripts.py`. Follow `search.py` into `encoder.py`, `vectors.py` and `ranking.py`. Synthetic retrieval cases live in `benchmarks/cases.py`.
+Start with the [architecture](docs/architecture.md) and [setup guide](docs/setup.md). In `src/contextlink/`, `cli.py` handles commands and `server.py` exposes MCP over stdio. Keep events and FTS5 in `store.py`, snapshots in `backup.py`, and client adapters in `hooks.py` and `transcripts.py`. Follow `search.py` into `encoder.py`, `vectors.py` and `ranking.py`. Synthetic retrieval cases live in `benchmarks/cases.py`.
 
 ## Build, Test, and Local Development
 
@@ -22,7 +22,7 @@ Use uv and Python 3.14 from the repository root. Python 3.12 supports plain JSON
 
 Use four spaces, Ruff’s 100-character line limit, English `snake_case` functions and `PascalCase` classes. Reserve MCP stdout for protocol messages.
 
-Write pytest cases in `tests/test_<behavior>.py` with synthetic data and `tmp_path`. Cover retries, stale writes, isolation and recovery. Add regression tests for fixes. Version encoding changes and keep inference outside write transactions. Follow the [measurement procedure](docs/olcumler.md) to compare retrieval quality and latency.
+Write pytest cases in `tests/test_<behavior>.py` with synthetic data and `tmp_path`. Cover retries, stale writes, isolation and recovery. Add regression tests for fixes. Version encoding changes and keep inference outside write transactions. Follow the [measurement procedure](docs/benchmarks.md) to compare retrieval quality and latency.
 
 ## Context and Privacy
 
