@@ -1,62 +1,68 @@
 # ContextLink
 
-ContextLink, Codex ve Claude Code gibi MCP istemcileri arasında iş devrini sağlayan yerel bir Python sunucusudur. Bir asistanın bıraktığı özeti, dayandığı mesajları, ekleri ve sonradan gelen düzeltmeleri aynı çalışma alanında tutar.
+**English** · [Türkçe](README.tr.md)
 
-Örneğin bir raporun yayın tarihi değiştiğinde yeni tarih önceki karara bağlanabilir. Çalışmayı devralan asistan iki kaydı da okuyabilir. Bu sırada başka bir istemci yeni bilgi eklerse eski sürüme dayanan özet reddedilir.
+ContextLink lets you start a task in Codex, continue it in Claude Code, and switch back. It runs locally as a Python server for the Model Context Protocol (MCP). Other MCP clients can use the same workspace to read handoff summaries, original messages, attachments, and corrections.
 
-[Kurulum ve işletim](docs/kurulum.md) · [Mimari ve kararlar](docs/mimari.md) · [Test ve performans raporu](docs/olcumler.md)
+Suppose a report’s publication date changes after one assistant writes a summary. The next assistant can follow the correction back to the original decision. If another client adds information while a handoff is being prepared, ContextLink rejects the stale summary so the author can review the update.
 
-## Hızlı başlangıç
+**Guides in Turkish** · [Setup and operations](docs/kurulum.md) · [Architecture and design decisions](docs/mimari.md) · [Tests and benchmarks](docs/olcumler.md)
 
-[uv](https://docs.astral.sh/uv/), Python 3.14 ve FTS5 destekli SQLite ile depo kökünde çalıştırın.
+## Quick start
+
+Use [uv](https://docs.astral.sh/uv/), Python 3.14, and SQLite with FTS5 enabled. Run these commands from the repository root.
 
 ```sh
 uv sync --frozen
 uv run --frozen pytest tests/test_mcp.py::test_two_way_handoff
 ```
 
-Bu test geçici bir veritabanında iki bağımsız MCP süreci başlatır. Bir istemcinin kaydını diğerinden okur, eski sürümle yazma girişiminin reddedildiğini doğrular ve güncellenen özeti ilk istemciye geri taşır. Asistan hesabı veya model indirme gerektirmez.
+The test starts two MCP server processes that share a temporary database. It checks that each client can read the other’s handoff and that the server rejects stale revisions. It requires no assistant account or model download.
 
-## İstemcileri bağlama
+## Connect Codex and Claude Code
 
-Aşağıdaki komutlar mevcut proje için yapılandırma örneklerini ekrana yazar. [Kurulum kılavuzu](docs/kurulum.md) bu ayarların mevcut dosyalarla birleştirilmesini ve bağlantının doğrulanmasını açıklar.
+Preview both client configurations for the same `demo` workspace. These commands print settings without changing either client.
 
 ```sh
 uv run --frozen contextlink --space demo config --client codex --project .
 uv run --frozen contextlink --space demo config --client claude --project .
 ```
 
-1. **Devralma.** `resume` son özeti, yeni kayıtları ve bilinen eksikleri getirir.
-2. **Kaynağı inceleme.** `search` ve `history` ilgili kayıtları bulur. `read_event` özgün metni ve düzeltme bağlantılarını açar.
-3. **Devretme.** `remember` yeni bir not yazar. `save_handoff` güncel sürümü kontrol ederek işin durumunu ve kaynaklarını kaydeder.
+To save the settings as files, pass `--out` with a separate directory for each client. ContextLink creates the directories. Merge the `[mcp_servers.contextlink]` section into `.codex/config.toml` and the `mcpServers.contextlink` entry into `.mcp.json`. Use the same `--home`, `--space`, and `--encoder` values in both clients.
 
-MCP bağlantısı otomatik konuşma kaydını etkinleştirmez. Tam döküm için desteklenen bir dosyayı içe aktarın veya ilgili projede kayıt hook’larını ayrıca yapılandırın.
+1. **Resume the work.** Call `resume` to get the latest handoff, recent changes, and warnings about missing records.
+2. **Check the source.** Use `search` or `history` to find relevant records. Open the original text and linked corrections with `read_event`.
+3. **Hand off the next step.** Use `remember` to add a note. Call `save_handoff` with the current topic revision and references to the records behind the summary.
 
-## Arama tasarımı
+Automatic conversation capture is opt-in. To include transcripts, import a supported file or configure capture hooks for the project.
 
-SQLite FTS5, `PR-814` gibi tam eşleşmeler için kullanılır. Yerel embedding modeli, farklı ifadelerle veya dillerde yazılmış benzer içerikleri bulur. Hibrit arama iki sonuç listesini birleştirir. Model yoksa kelime aramasına geçer ve nedenini `fallback_reason` alanında bildirir.
+## Hybrid search
+
+SQLite FTS5 finds exact identifiers such as `PR-814`. A local embedding model finds related passages across different wording and languages. Hybrid search combines the two rankings. If the model is unavailable, hybrid search returns keyword matches and explains why in `fallback_reason`.
 
 ```sh
 uv run --frozen contextlink model fetch
 uv run --frozen python benchmarks/quality.py --details
 ```
 
-İlk komut varsayılan BGE-M3 modelini indirip doğrular. İkinci komut geçici verilerle üç arama yöntemini karşılaştırır.
+The first command downloads and verifies the default BGE-M3 model. The second compares lexical, semantic, and hybrid search on temporary, synthetic data.
 
-| 0.2.0 ölçümü | BGE-M3 | E5-small |
+| Hybrid search in 0.2.0 | BGE-M3 | E5-small |
 |---|---:|---:|
-| Karma arşivde hedef kaydın ilk sırada bulunması | 14/16 | 9/16 |
-| Diller arası sorgularda hedefin ilk sırada bulunması | 9/10 | 2/10 |
-| PR numarasına göre doğru ilk sonuç | 100/100 | 100/100 |
-| 1.000 kayıtta hibrit MCP araması, medyan | 10,96 ms | 3,89 ms |
+| Mixed archive, correct record ranked first | 14/16 | 9/16 |
+| Cross-language queries, correct record ranked first | 9/10 | 2/10 |
+| Pull request numbers, correct record ranked first | 100/100 | 100/100 |
+| Median MCP search latency across 1,000 records | 10.96 ms | 3.89 ms |
 
-Bu sonuçlar sentetik sorgularda, model yüklendikten sonra ölçülen arama süresi ve kayıt isabetini gösterir. [Test raporu](docs/olcumler.md) ilk çağrının maliyetini, hatalı eşleşmeleri ve ölçüm koşullarını içerir.
+BGE-M3 ranked the correct record first more often on mixed and cross-language queries. E5-small returned results faster. The latency figures cover 200 queries per model after warm-up and exclude assistant response generation. See the [benchmark data](benchmarks/results/v0.2.0.json) for first-query latency, missed matches, and the test environment.
 
-## Veri sınırları
+## Privacy and limitations
 
-Çalışma alanları varsayılan olarak `~/.contextlink` altında ayrı SQLite dosyalarında tutulur. Veritabanı ve yedekler uygulama düzeyinde şifrelenmez. İstemci, okuduğu içeriği model sağlayıcısına iletebilir. Kaynak uygulamanın sunmadığı veriler geri getirilemez. Geçmişte kaydedilmiş bir talimat tek başına işlem yetkisi vermez.
+ContextLink stores each workspace in a separate SQLite file under `~/.contextlink` by default. It does not encrypt databases or backups at the application level. Clients may send retrieved content to their model providers.
 
-## Geliştirme
+ContextLink can only preserve data the source application makes available. A past instruction in a retrieved message does not authorize a new action.
+
+## Development
 
 ```sh
 uv run --frozen pytest -ra
@@ -65,4 +71,4 @@ uv run --frozen ruff format --check .
 uv build --wheel
 ```
 
-Modeli indirdikten sonra entegrasyon testleri için `CONTEXTLINK_TEST_MODEL=1 uv run --frozen pytest` çalıştırın. [Katkı kılavuzu](AGENTS.md) modül sınırlarını, test düzenini ve değişiklik gönderme sürecini açıklar.
+After downloading the model, run `CONTEXTLINK_TEST_MODEL=1 uv run --frozen pytest` to include the local model integration tests. See the [contributor guide](AGENTS.md) for module boundaries, testing conventions, and pull requests.
