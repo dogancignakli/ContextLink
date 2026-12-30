@@ -1,0 +1,44 @@
+# Python environments, test results and build artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+dist/
+build/
+*.egg-info/
+.DS_Store
+
+# Machine-specific MCP settings and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.mcp.json
+.codex/
+.claude/settings.local.json
+
+# Local workspaces, transcripts, backups and model weights
+.contextlink/
+.models/
+*.onnx
+*.onnx_data
+*.sqlite*
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.jsonl
+*.jsonl.zst
+
+# Local-only study materials
+/docs/arama.md
+/examples/
+learning/
+ogrenme/
+öğrenme/

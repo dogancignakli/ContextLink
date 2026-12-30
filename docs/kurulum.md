@@ -1,0 +1,131 @@
+# Kurulum ve işletim
+
+## Gereksinimler
+
+Proje [uv](https://docs.astral.sh/uv/) ile yönetilir. Önerilen sürüm Python 3.14’tür. Python 3.12 ve 3.13 düz JSONL dosyalarını destekler. Sıkıştırılmış `.jsonl.zst` aktarımı Python 3.14 veya üzerini gerektirir. SQLite derlemesinde FTS5 etkin olmalıdır. Aşağıdaki komutlar depo kökünde, Bash veya Zsh ile çalıştırılır.
+
+```sh
+uv sync --frozen
+uv run --frozen contextlink --help
+uv run --frozen pytest tests/test_mcp.py::test_two_way_handoff
+```
+
+Son komut, geçici bir veritabanını kullanan iki bağımsız MCP sürecinde devir ve sürüm çakışmasını sınar. Model ağırlığı, asistan hesabı veya istemci ayarı gerektirmez.
+
+## Yerel yapılandırma
+
+| Seçenek | Ortam değişkeni | Varsayılan veya kapsam |
+|---|---|---|
+| `--home` | `CONTEXTLINK_HOME` | `~/.contextlink` altında çalışma alanları |
+| `--space` | — | Model yönetimi dışındaki komutlarda zorunlu alan adı |
+| `--encoder` | `CONTEXTLINK_ENCODER` | `bge-m3` veya daha düşük bellek ihtiyacı için `e5-small` |
+| `--model-dir` | `CONTEXTLINK_MODEL_DIR` | `~/.cache/contextlink/` altında modele ve sürüme özel dizin |
+| `--client` | — | MCP yazma işlemlerinde kaynak etiketi. Bağlantı ve aktarım komutlarında `codex` veya `claude` |
+
+Aynı projeye bağlanan istemcilerde `--home`, `--space` ve `--encoder` eşleşmelidir. Alan adı 1–63 karakter uzunluğunda olmalı, küçük Latin harfi veya rakamla başlamalıdır. Devamında tire ve alt çizgi de kullanılabilir. Her alan `<space>.sqlite3` dosyasında tutulur. Canlı veritabanını yerel diskte saklayın. Ağ sürücüsü veya bulut eşitleme dizini kullanmayın.
+
+## Arama modelini hazırlama
+
+```sh
+uv run --frozen contextlink model status
+uv run --frozen contextlink model fetch
+```
+
+`model fetch` sabitlenmiş model sürümünü Hugging Face üzerinden indirir. Tokenizer ve ONNX dosyalarının boyutu ve SHA-256 özeti kontrol edilir. Mevcut bir dosya doğrulanamazsa komut dosyanın üzerine yazmaz. `model status` çıktısındaki yolu inceleyin ve gerekirse boş bir `--model-dir` seçin.
+
+Arama kendiliğinden indirme başlatmaz. Model yoksa varsayılan hibrit arama `fallback_reason` alanıyla birlikte kelime sonuçlarını döndürür. Yalnızca anlam araması istenmişse komut hata verir.
+
+## İstemci ayarlarını oluşturma
+
+`PROJECT` hedef projenin kökünü göstermelidir. Aşağıdaki örnek mevcut dizini hedef alır. `config` yalnızca ayar parçalarını üretir. İstemcideki mevcut yapılandırmaları değiştirmez.
+
+```sh
+PROJECT="$PWD"
+STAGE="$(mktemp -d)"
+uv run --frozen contextlink --space demo config --client codex --project "$PROJECT" --out "$STAGE/codex"
+uv run --frozen contextlink --space demo config --client claude --project "$PROJECT" --out "$STAGE/claude"
+cat "$STAGE/codex/.codex/config.toml"
+cat "$STAGE/claude/.mcp.json"
+```
+
+| İstemci | Birleştirilecek bölüm | Bağlantı kontrolü |
+|---|---|---|
+| [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) | `.codex/config.toml` içinde `[mcp_servers.contextlink]` | `codex mcp get contextlink` |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | `.mcp.json` içinde `mcpServers.contextlink` | `claude mcp get contextlink` |
+
+Sadece ilgili bölümü hedef projenin ayarlarıyla birleştirin. Komutlar Python çalıştırıcısının ve veri dizininin mutlak yolunu içerir. Sanal ortam taşınırsa yapılandırmayı yeniden üretin. İstemciye ait güven ve izin denetimlerini tamamladıktan sonra yeni bir oturumda `resume` çağrısını doğrulayın.
+
+Yalnızca inceleme yapan istemciler için sunucu komutuna `--read-only` eklenebilir. Bu seçenek `remember` ve `save_handoff` araçlarını kaldırır. Ayrı çalışan kayıt hook’larının davranışını değiştirmez.
+
+## İsteğe bağlı konuşma kaydı
+
+MCP bağlantısı tek başına konuşma dökümlerini arşivlemez. Otomatik kayıt etkinleştirildiğinde oturumun daha önce yazılmış satırları da içe alınabilir. Kapsamı önce hassas veri içermeyen bir projede doğrulayın.
+
+```sh
+uv run --frozen contextlink --space demo config --client codex --project "$PROJECT" --capture --out "$STAGE/codex-capture"
+uv run --frozen contextlink --space demo config --client claude --project "$PROJECT" --capture --out "$STAGE/claude-capture"
+```
+
+1. [Codex hook ayarları](https://learn.chatgpt.com/docs/hooks) için `.codex/hooks.json`, [Claude Code hook ayarları](https://code.claude.com/docs/en/hooks) için `.claude/settings.local.json` dosyasını inceleyin. Mevcut hook listelerine ContextLink komutlarını bir kez ekleyin.
+2. Üretilen şablon `SessionStart`, `UserPromptSubmit`, `Stop`, `Interrupt` ve `SessionEnd` olaylarını işler. Kayıt için istemcinin ilgili olayı ve yerel dökümü sağlaması gerekir.
+3. `SessionStart` ve `UserPromptSubmit` olaylarında istemciye alan adı, son kayıt numarası ve uyarı sayısı iletilir. Örnek bir mesaj sonrasında `resume` ve `read_event` ile içeriğin ve kaynağın eşleştiğini doğrulayın.
+4. Otomatik kaydı kapatmak için yalnızca ContextLink hook girişlerini kaldırın. Mevcut arşiv ve yedekler korunur.
+
+Döküm kökleri Codex için `$CODEX_HOME/sessions`, Claude Code için `$CLAUDE_CONFIG_DIR/projects` dizinleridir. Varsayılan kökler `~/.codex` ve `~/.claude` olarak belirlenir. Döküm bulunamazsa istem veya son yanıt doğrulanmamış bir `prompt_snapshot` ya da `stop_snapshot` kaydı olarak görünebilir.
+
+### Hassas verilerin korunması
+
+`--include-tools` araç girdilerini ve çıktılarını da saklar. Bunlar kimlik bilgileri veya müşteri verileri içerebilir. Kullanıcı mesajları ve ekler otomatik olarak anonimleştirilmez. Aynı oturumun kayıt kapsamını aktarım ortasında değiştirmeyin.
+
+## İçe aktarma ve denetim
+
+Aşağıdaki işlemler örnek dosya yollarıyla gösterilmiştir. `import` yalnızca açıkça seçilen dosyayı okur. Tekrar denemelerde aynı istemci, oturum kimliği ve araç politikasını kullanın.
+
+```sh
+uv run --frozen contextlink --space demo import --client codex --session session-1 /path/to/rollout.jsonl
+uv run --frozen contextlink --space demo import --client claude --session session-2 /path/to/session.jsonl
+uv run --frozen contextlink --space demo audit --client codex --session session-1 /path/to/rollout.jsonl
+uv run --frozen contextlink --space demo audit --client claude --session session-2 /path/to/session.jsonl
+uv run --frozen contextlink --space demo attach --key attachment-1 /path/to/report.pdf
+```
+
+`audit` kaynak dosyayı kayıtlı aktarım ayarlarıyla yeniden okur. Desteklenen içeriği, sıralamayı, ekleri ve üst veriyi karşılaştırır. İlk uyuşmazlıkta satır numarasını bildirir. Kaynak dosya kısalmış veya yeniden yazılmışsa eski kaydı koruyarak farklı bir oturum kimliği kullanın.
+
+Ek başına üst sınır 32 MiB’tır. `view_image` en fazla 4 MiB büyüklüğünde PNG, JPEG ve WebP içeriklerini gösterir. `read_attachment` bayt konumlarıyla sayfalama yapar. Her parçanın Base64 içeriğini ayrı çözerek baytları sırasıyla birleştirin. Harici bağlantılar otomatik açılmaz. Özgün dosya sonradan sağlanırsa `attach` ile arşivlenebilir ve ilgili `gap` kaydına bir düzeltme bağlanabilir.
+
+## İndeks yönetimi
+
+Aşağıdaki komutlar daha önce oluşturulmuş bir `demo` alanı gerektirir.
+
+```sh
+uv run --frozen contextlink --space demo index --status
+uv run --frozen contextlink --space demo index
+uv run --frozen contextlink --space demo search "Raporlama servisine erişim" --limit 3 --explain
+uv run --frozen contextlink --space demo search "PR-814" --mode lexical
+```
+
+Büyük aktarımlardan sonra `index` çalıştırın. Tamamlanan gruplar atlanır. `pending_events` henüz indekslenmemiş kayıt sayısıdır. `rebuild_required` kayıtlı model veya parçalama sürümünün seçilen yapılandırmayla uyuşmadığını bildirir.
+
+Bir alan tek modelin vektörlerini saklar. Daha hafif modele geçiş için aşağıdaki komutları çalıştırın. İki istemci için `config` üretirken de `--encoder e5-small` verin. Özel model dizini kullanılıyorsa her modele ayrı dizin atayın.
+
+```sh
+uv run --frozen contextlink --encoder e5-small model fetch
+uv run --frozen contextlink --encoder e5-small --space demo index --rebuild
+uv run --frozen contextlink --encoder e5-small --space demo index --status
+```
+
+`index --rebuild` yalnızca türetilmiş vektörleri yeniler. Konuşmalar, ekler ve kayıt kimlikleri korunur. [Mimari belgesi](mimari.md) sıralama ve arka plan işlemlerini, [test raporu](olcumler.md) model seçiminin etkisini açıklar.
+
+## Yedekleme ve geri yükleme
+
+```sh
+SNAPSHOT_DIR="$(mktemp -d)"
+uv run --frozen contextlink --space demo verify --strict
+uv run --frozen contextlink --space demo backup "$SNAPSHOT_DIR/demo.sqlite3"
+uv run --frozen contextlink --space demo-restored restore "$SNAPSHOT_DIR/demo.sqlite3"
+uv run --frozen contextlink --space demo-restored verify --strict
+```
+
+Bu örnek geçici bir dizinde geri yükleme provası yapar. Kalıcı yedekler için ayrı ve erişimi kısıtlanmış bir depolama konumu seçin. `backup`, [SQLite Online Backup API](https://www.sqlite.org/backup.html) ile tutarlı bir kopya oluşturur ve asıl kayıtları denetler. Açık veritabanının yalnızca ana dosyasını kopyalamak WAL dosyasındaki değişiklikleri dışarıda bırakabilir. `restore` yeni bir çalışma alanı gerektirir.
+
+`verify` SQLite tutarlılığını, kayıt sırasını, içerik özetlerini, FTS metnini, ekleri ve mevcut vektör bloklarını doğrular. `--strict` bilinen eksikler, atlanan araç kayıtları veya kayıt hataları için de başarısızlık döndürür. İstemcinin hiç sağlamadığı içeriği bu denetimle doğrulamak mümkün değildir.

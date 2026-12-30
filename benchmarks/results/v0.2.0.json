@@ -1,0 +1,612 @@
+{
+  "version": "0.2.0",
+  "date_utc": "2026-12-30",
+  "synthetic": true,
+  "environment": {
+    "platform": "macOS arm64",
+    "processor": "Apple M3 Pro",
+    "memory_gb": 18,
+    "python": "3.14.7",
+    "sqlite": "3.53.1",
+    "packages": {
+      "mcp": "2.4.1",
+      "numpy": "2.6.0",
+      "onnxruntime": "1.32.0",
+      "tokenizers": "0.22.2",
+      "pytest": "9.2.0",
+      "ruff": "0.17.8"
+    }
+  },
+  "sha256": {
+    "uv.lock": "1aa751bfc0eef28eceea132cd7eaa795b49a6a8ed9f4edc7aff250b9136bd272",
+    "benchmarks/cases.py": "73b34085190caca147bd5b43eb306980c4f01ef68e2cc55b37004ff67b34cfa6",
+    "benchmarks/quality.py": "5accca7ff0452760df0e133b79551b052da5e6036c0c9b47962faa3e2eb217ce",
+    "benchmarks/latency.py": "9740e4ab5cf88f74c50d25158680071f90d5646fc4d548209f85374157dd9b0c",
+    "benchmarks/scale.py": "bdfc4ffc08b1c5f1dc4a5ff00e7b2d913e9ce523562c21c3f508c851f5ddc102"
+  },
+  "tests": {
+    "3.14.7/offline": {
+      "passed": 59,
+      "skipped": 4,
+      "failed": 0
+    },
+    "3.14.7/bge-m3": {
+      "passed": 63,
+      "skipped": 0,
+      "failed": 0
+    },
+    "3.14.7/e5-small": {
+      "passed": 63,
+      "skipped": 0,
+      "failed": 0
+    },
+    "3.12.14/bge-m3": {
+      "passed": 62,
+      "skipped": 1,
+      "failed": 0
+    }
+  },
+  "retrieval": {
+    "bge-m3": {
+      "mixed": {
+        "records": 24,
+        "queries": 16,
+        "lexical": {
+          "top1": 6,
+          "top3": 6
+        },
+        "semantic": {
+          "top1": 15,
+          "top3": 16
+        },
+        "hybrid": {
+          "top1": 16,
+          "top3": 16
+        }
+      },
+      "opposites": {
+        "records": 16,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0
+        },
+        "semantic": {
+          "top1": 16,
+          "top3": 16
+        },
+        "hybrid": {
+          "top1": 16,
+          "top3": 16
+        }
+      },
+      "cross_language": {
+        "records": 16,
+        "queries": 10,
+        "lexical": {
+          "top1": 0,
+          "top3": 0
+        },
+        "semantic": {
+          "top1": 9,
+          "top3": 10
+        },
+        "hybrid": {
+          "top1": 9,
+          "top3": 10,
+          "misses_at_1": [
+            {
+              "query": "How did we make the images available with no internet connection?",
+              "expected": 11,
+              "found": [
+                12,
+                11,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "identifiers": {
+        "records": 100,
+        "queries": 100,
+        "lexical": {
+          "top1": 100,
+          "top3": 100
+        },
+        "semantic": {
+          "top1": 86,
+          "top3": 91
+        },
+        "hybrid": {
+          "top1": 100,
+          "top3": 100
+        }
+      },
+      "pooled": {
+        "records": 156,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0
+        },
+        "semantic": {
+          "top1": 13,
+          "top3": 16
+        },
+        "hybrid": {
+          "top1": 14,
+          "top3": 16,
+          "misses_at_1": [
+            {
+              "query": "Which decision restricted reporting to the internal network?",
+              "expected": 8,
+              "found": [
+                55,
+                8,
+                24
+              ]
+            },
+            {
+              "query": "Bir sonraki sunumun yeni saati kaç?",
+              "expected": 20,
+              "found": [
+                56,
+                20,
+                19
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "e5-small": {
+      "mixed": {
+        "records": 24,
+        "queries": 16,
+        "lexical": {
+          "top1": 6,
+          "top3": 6
+        },
+        "semantic": {
+          "top1": 12,
+          "top3": 15
+        },
+        "hybrid": {
+          "top1": 13,
+          "top3": 15
+        }
+      },
+      "opposites": {
+        "records": 16,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0
+        },
+        "semantic": {
+          "top1": 9,
+          "top3": 13
+        },
+        "hybrid": {
+          "top1": 9,
+          "top3": 13
+        }
+      },
+      "cross_language": {
+        "records": 16,
+        "queries": 10,
+        "lexical": {
+          "top1": 0,
+          "top3": 0
+        },
+        "semantic": {
+          "top1": 2,
+          "top3": 6
+        },
+        "hybrid": {
+          "top1": 2,
+          "top3": 6
+        }
+      },
+      "identifiers": {
+        "records": 100,
+        "queries": 100,
+        "lexical": {
+          "top1": 100,
+          "top3": 100
+        },
+        "semantic": {
+          "top1": 93,
+          "top3": 98
+        },
+        "hybrid": {
+          "top1": 100,
+          "top3": 100
+        }
+      },
+      "pooled": {
+        "records": 156,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0
+        },
+        "semantic": {
+          "top1": 7,
+          "top3": 12
+        },
+        "hybrid": {
+          "top1": 9,
+          "top3": 13
+        }
+      }
+    }
+  },
+  "latency": {
+    "bge-m3": {
+      "records": 1000,
+      "queries_per_mode": 200,
+      "limit": 5,
+      "source_bytes": 569344,
+      "initial_index": {
+        "space": "fixture",
+        "through": 1000,
+        "head": 1000,
+        "pending_events": 0,
+        "passages": 1000,
+        "model": "Xenova/bge-m3:4de13258303883538bd53b696b452bf8099f0858:int8:cls-v1:256:32",
+        "selected_model": "Xenova/bge-m3:4de13258303883538bd53b696b452bf8099f0858:int8:cls-v1:256:32",
+        "rebuild_required": false,
+        "elapsed_ms": 13961.308
+      },
+      "indexed_bytes": 4702208,
+      "first_search_ms": {
+        "model_load": 683.433,
+        "index_sync": 5.289,
+        "query_embedding": 9.497,
+        "vector_search": 0.26,
+        "db_open": 0.552,
+        "lexical": 0.23,
+        "ranking": 0.089,
+        "previews": 0.278,
+        "total": 699.745
+      },
+      "lexical": {
+        "lexical": {
+          "p50_ms": 0.49,
+          "p95_ms": 0.587
+        },
+        "total": {
+          "p50_ms": 0.494,
+          "p95_ms": 0.593
+        }
+      },
+      "semantic": {
+        "model_load": {
+          "p50_ms": 0.004,
+          "p95_ms": 0.006
+        },
+        "index_sync": {
+          "p50_ms": 0.483,
+          "p95_ms": 0.575
+        },
+        "query_embedding": {
+          "p50_ms": 7.115,
+          "p95_ms": 13.595
+        },
+        "vector_search": {
+          "p50_ms": 0.171,
+          "p95_ms": 0.184
+        },
+        "db_open": {
+          "p50_ms": 0.412,
+          "p95_ms": 0.506
+        },
+        "lexical": {
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        },
+        "ranking": {
+          "p50_ms": 0.055,
+          "p95_ms": 0.066
+        },
+        "previews": {
+          "p50_ms": 0.213,
+          "p95_ms": 0.268
+        },
+        "total": {
+          "p50_ms": 8.651,
+          "p95_ms": 15.234
+        }
+      },
+      "hybrid": {
+        "model_load": {
+          "p50_ms": 0.004,
+          "p95_ms": 0.006
+        },
+        "index_sync": {
+          "p50_ms": 0.501,
+          "p95_ms": 0.624
+        },
+        "query_embedding": {
+          "p50_ms": 7.318,
+          "p95_ms": 13.257
+        },
+        "vector_search": {
+          "p50_ms": 0.176,
+          "p95_ms": 0.21
+        },
+        "db_open": {
+          "p50_ms": 0.41,
+          "p95_ms": 0.605
+        },
+        "lexical": {
+          "p50_ms": 0.127,
+          "p95_ms": 0.57
+        },
+        "ranking": {
+          "p50_ms": 0.122,
+          "p95_ms": 0.142
+        },
+        "previews": {
+          "p50_ms": 0.221,
+          "p95_ms": 0.309
+        },
+        "total": {
+          "p50_ms": 9.622,
+          "p95_ms": 16.0
+        }
+      },
+      "mcp_hybrid": {
+        "connect_ms": 320.182,
+        "first_search_ms": 1011.337,
+        "p50_ms": 10.962,
+        "p95_ms": 16.111
+      }
+    },
+    "e5-small": {
+      "records": 1000,
+      "queries_per_mode": 200,
+      "limit": 5,
+      "source_bytes": 569344,
+      "initial_index": {
+        "space": "fixture",
+        "through": 1000,
+        "head": 1000,
+        "pending_events": 0,
+        "passages": 1000,
+        "model": "Xenova/multilingual-e5-small:761b726dd34fb83930e26aab4e9ac3899aa1fa78:int8:mean-v1:256:32",
+        "selected_model": "Xenova/multilingual-e5-small:761b726dd34fb83930e26aab4e9ac3899aa1fa78:int8:mean-v1:256:32",
+        "rebuild_required": false,
+        "elapsed_ms": 1873.244
+      },
+      "indexed_bytes": 2142208,
+      "first_search_ms": {
+        "model_load": 277.258,
+        "index_sync": 3.115,
+        "query_embedding": 1.218,
+        "vector_search": 0.172,
+        "db_open": 0.317,
+        "lexical": 0.204,
+        "ranking": 0.089,
+        "previews": 0.243,
+        "total": 282.72
+      },
+      "lexical": {
+        "lexical": {
+          "p50_ms": 0.455,
+          "p95_ms": 0.599
+        },
+        "total": {
+          "p50_ms": 0.459,
+          "p95_ms": 0.602
+        }
+      },
+      "semantic": {
+        "model_load": {
+          "p50_ms": 0.002,
+          "p95_ms": 0.004
+        },
+        "index_sync": {
+          "p50_ms": 0.442,
+          "p95_ms": 0.518
+        },
+        "query_embedding": {
+          "p50_ms": 1.264,
+          "p95_ms": 1.9
+        },
+        "vector_search": {
+          "p50_ms": 0.114,
+          "p95_ms": 0.129
+        },
+        "db_open": {
+          "p50_ms": 0.306,
+          "p95_ms": 0.362
+        },
+        "lexical": {
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        },
+        "ranking": {
+          "p50_ms": 0.045,
+          "p95_ms": 0.053
+        },
+        "previews": {
+          "p50_ms": 0.179,
+          "p95_ms": 0.208
+        },
+        "total": {
+          "p50_ms": 2.365,
+          "p95_ms": 3.092
+        }
+      },
+      "hybrid": {
+        "model_load": {
+          "p50_ms": 0.002,
+          "p95_ms": 0.004
+        },
+        "index_sync": {
+          "p50_ms": 0.424,
+          "p95_ms": 0.522
+        },
+        "query_embedding": {
+          "p50_ms": 1.284,
+          "p95_ms": 1.878
+        },
+        "vector_search": {
+          "p50_ms": 0.116,
+          "p95_ms": 0.126
+        },
+        "db_open": {
+          "p50_ms": 0.307,
+          "p95_ms": 0.354
+        },
+        "lexical": {
+          "p50_ms": 0.093,
+          "p95_ms": 0.504
+        },
+        "ranking": {
+          "p50_ms": 0.112,
+          "p95_ms": 0.126
+        },
+        "previews": {
+          "p50_ms": 0.183,
+          "p95_ms": 0.206
+        },
+        "total": {
+          "p50_ms": 2.75,
+          "p95_ms": 3.243
+        }
+      },
+      "mcp_hybrid": {
+        "connect_ms": 301.672,
+        "first_search_ms": 360.964,
+        "p50_ms": 3.894,
+        "p95_ms": 4.494
+      }
+    }
+  },
+  "scale": [
+    {
+      "vectors": 1000,
+      "queries": 100,
+      "dimensions": 1024,
+      "k": 64,
+      "db_mib": 4.39,
+      "matrix_load_ms": 3.19,
+      "exact": {
+        "p50_ms": 0.103,
+        "p95_ms": 0.112
+      },
+      "topic_exact": {
+        "p50_ms": 0.103,
+        "p95_ms": 0.111
+      },
+      "fts_id": {
+        "p50_ms": 0.016,
+        "p95_ms": 0.018
+      },
+      "fts_common_topic": {
+        "p50_ms": 0.95,
+        "p95_ms": 0.982
+      },
+      "usearch": "2.26.6",
+      "ann_build_s": 0.131,
+      "ann_64": {
+        "p50_ms": 0.421,
+        "p95_ms": 0.44,
+        "recall@1": 1.0,
+        "recall@10": 0.988,
+        "recall@64": 0.9348
+      },
+      "ann_256": {
+        "p50_ms": 0.616,
+        "p95_ms": 0.634,
+        "recall@1": 1.0,
+        "recall@10": 0.992,
+        "recall@64": 0.9872
+      }
+    },
+    {
+      "vectors": 10000,
+      "queries": 100,
+      "dimensions": 1024,
+      "k": 64,
+      "db_mib": 43.07,
+      "matrix_load_ms": 27.53,
+      "exact": {
+        "p50_ms": 0.595,
+        "p95_ms": 0.653
+      },
+      "topic_exact": {
+        "p50_ms": 0.581,
+        "p95_ms": 0.627
+      },
+      "fts_id": {
+        "p50_ms": 0.017,
+        "p95_ms": 0.02
+      },
+      "fts_common_topic": {
+        "p50_ms": 4.315,
+        "p95_ms": 4.468
+      },
+      "usearch": "2.26.6",
+      "ann_build_s": 3.192,
+      "ann_64": {
+        "p50_ms": 0.478,
+        "p95_ms": 0.543,
+        "recall@1": 1.0,
+        "recall@10": 1.0,
+        "recall@64": 0.9988
+      },
+      "ann_256": {
+        "p50_ms": 2.071,
+        "p95_ms": 2.247,
+        "recall@1": 1.0,
+        "recall@10": 1.0,
+        "recall@64": 0.9994
+      }
+    },
+    {
+      "vectors": 100000,
+      "queries": 100,
+      "dimensions": 1024,
+      "k": 64,
+      "db_mib": 431.05,
+      "matrix_load_ms": 279.93,
+      "exact": {
+        "p50_ms": 5.393,
+        "p95_ms": 6.311
+      },
+      "topic_exact": {
+        "p50_ms": 5.134,
+        "p95_ms": 5.633
+      },
+      "fts_id": {
+        "p50_ms": 0.036,
+        "p95_ms": 0.042
+      },
+      "fts_common_topic": {
+        "p50_ms": 42.943,
+        "p95_ms": 43.189
+      },
+      "usearch": "2.26.6",
+      "ann_build_s": 29.736,
+      "ann_64": {
+        "p50_ms": 0.542,
+        "p95_ms": 0.758,
+        "recall@1": 0.97,
+        "recall@10": 0.963,
+        "recall@64": 0.9447
+      },
+      "ann_256": {
+        "p50_ms": 0.817,
+        "p95_ms": 1.084,
+        "recall@1": 1.0,
+        "recall@10": 1.0,
+        "recall@64": 0.9988
+      }
+    }
+  ]
+}
