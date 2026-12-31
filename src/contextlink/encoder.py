@@ -104,6 +104,8 @@ class OnnxEncoder:
             hidden = self.session.run(None, feed)[0]
         except Exception as exc:
             raise Unavailable("Local ONNX inference failed. Check the model and runtime.") from exc
+        if not isinstance(hidden, np.ndarray) or hidden.ndim != 3:
+            raise Unavailable("Unexpected local model output.")
         if self.model.pooling == "cls":
             # BGE-M3 represents the whole passage with its first (CLS) token.
             pooled = hidden[:, 0, :]

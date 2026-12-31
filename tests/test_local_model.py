@@ -56,3 +56,36 @@ def test_semantic_search_reaches_last_passage(encoder, tmp_path: Path):
     passage = result["matches"][0]["passage"]
     assert passage["offset"] > 0
     assert "HTML" in store.read(1, passage["offset"], passage["end"] - passage["offset"])["text"]
+
+
+def test_repeated_code_and_workspace_expansion_with_real_encoder(encoder, tmp_path):
+    from contextlink.ranking import aliases
+
+    store = Store(tmp_path, "labels")
+    records = [
+        "PR-131 ödeme servisinin yeni para birimi alanını ekledi.",
+        "Saatlik grafik dersinin notlarını Arşiv klasörüne kaydettik.",
+        "Günlük ders notlarını Özet klasöründe topladık.",
+        "H1 videolarının kapak rengi mavi.",
+        *(f"PR-131 belge {i} için kapak rengi mavi." for i in range(80)),
+    ]
+    with store.transaction(write=True) as db:
+        for i, text in enumerate(records):
+            store.append(
+                db,
+                source="fixture",
+                session="test",
+                key=str(i),
+                kind="decision",
+                topic="main",
+                content=text,
+                details={},
+            )
+    engine = SearchEngine(store, encoder=encoder)
+    engine.index()
+    result = engine.search("PR-131 ödeme servisinde hangi değişikliği getirdi?", limit=1)
+    assert result["identifier_matches"] == 81
+    assert result["matches"][0]["id"] == 1
+    aliases(store, "set", "H1", "Saatlik grafik")
+    result = engine.search("H1 dersinin notları hangi klasörde?", limit=1)
+    assert result["mode"] == "hybrid" and result["matches"][0]["id"] == 2

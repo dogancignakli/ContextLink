@@ -7,24 +7,28 @@ import json
 import os
 import sqlite3
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
-from .backup import backup, restore
+from .backup import backup, redact, restore
 from .hooks import hook, templates
 from .model import DEFAULT_ENCODER, MODELS, model_dir, model_status, selected
 from .store import Store, database
-from .transcripts import attach_file, audit, ingest
+from .transcripts import attach_file, audit, capture_errors, ingest
 
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="contextlink", description=__doc__)
+    root.add_argument(
+        "--version", action="version", version=f"contextlink {version('contextlink')}"
+    )
     root.add_argument(
         "--home",
         type=Path,
         default=os.environ.get("CONTEXTLINK_HOME", "~/.contextlink"),
         help="Private local directory (default ~/.contextlink)",
     )
-    root.add_argument("--space", help="Isolated workspace name, required except for model")
+    root.add_argument("--space", help="Workspace name, required except for model and spaces")
     root.add_argument(
         "--encoder",
         choices=tuple(MODELS),
@@ -38,6 +42,37 @@ def parser() -> argparse.ArgumentParser:
         help="Override CONTEXTLINK_MODEL_DIR",
     )
     cmd = root.add_subparsers(dest="action", required=True)
+    cmd.add_parser("spaces", help="List local workspaces")
+    cmd.add_parser("topics", help="List topics in a workspace")
+    history = cmd.add_parser("history", help="Page through original event previews")
+    for field in ("source", "session", "topic", "kind"):
+        history.add_argument("--" + field)
+    history.add_argument("--after", type=int, default=0)
+    history.add_argument("--limit", type=int, default=20)
+    read = cmd.add_parser("read-event", aliases=["read_event"], help="Read a source record by ID")
+    read.add_argument("id", type=int)
+    read.add_argument("--offset", type=int, default=0)
+    read.add_argument("--limit", type=int, default=8000)
+    blob = cmd.add_parser("read-attachment", help="Read a verified base64 byte range")
+    blob.add_argument("sha256")
+    blob.add_argument("--offset", type=int, default=0)
+    blob.add_argument("--limit", type=int, default=12000)
+    clean = cmd.add_parser(
+        "redact", help="Write a separate sanitized copy and preserve the original"
+    )
+    clean.add_argument("--to", required=True, help="New workspace name")
+    clean.add_argument("--event", type=int, action="append", required=True)
+    alerts = cmd.add_parser("capture-errors", help="List or acknowledge a capture error")
+    alerts.add_argument("--acknowledge", action="store_true")
+    alerts.add_argument("--client", choices=("codex", "claude"))
+    alerts.add_argument("--session")
+    alias = cmd.add_parser("alias", help="Manage workspace-specific search expansions")
+    actions = alias.add_subparsers(dest="operation", required=True)
+    actions.add_parser("list")
+    pair = actions.add_parser("set")
+    pair.add_argument("term")
+    pair.add_argument("expansion")
+    actions.add_parser("remove").add_argument("term")
     model = cmd.add_parser("model", help="Manage the shared, local embedding model")
     model.add_argument("operation", choices=("status", "fetch"))
     index = cmd.add_parser("index", help="Build or resume the local semantic index")
@@ -57,6 +92,7 @@ def parser() -> argparse.ArgumentParser:
     access.add_argument("--read-only", action="store_true")
     resume = cmd.add_parser("resume", help="Read the latest handoff and recent changes")
     resume.add_argument("--topic", default="main")
+    resume.add_argument("--reference", type=int, action="append")
     verify = cmd.add_parser("verify", help="Check DB integrity, content hashes and search index")
     verify.add_argument(
         "--strict", action="store_true", help="Also fail on known omissions or capture errors"
@@ -72,6 +108,13 @@ def parser() -> argparse.ArgumentParser:
     add.add_argument("--key", required=True)
     add.add_argument("--topic", default="main")
     config = cmd.add_parser("config", help="Print settings fragments without installing them")
+    for action in (serve, config):
+        action.add_argument(
+            "--model-idle-seconds",
+            type=int,
+            default=0,
+            help="Release the encoder and matrix after this much inactivity (0 keeps them loaded)",
+        )
     config.add_argument("--out", type=Path, help="Write fragments to a NEW staging directory")
     recording = config.add_mutually_exclusive_group()
     recording.add_argument(
@@ -104,6 +147,7 @@ def parser() -> argparse.ArgumentParser:
             help="Archive tool I/O which may contain sensitive data",
         )
     for action in (config, receive):
+        action.add_argument("--topic", default="main", help="Destination for captured records")
         action.add_argument(
             "--project", type=Path, required=True, help="Project root allowed to trigger capture"
         )
@@ -111,6 +155,10 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> dict | None:
+    if args.action == "spaces":
+        from .store import spaces
+
+        return {"spaces": spaces(args.home)}
     if args.action == "model":
         spec = selected(args.encoder)
         return model_status(
@@ -132,6 +180,8 @@ def run(args: argparse.Namespace) -> dict | None:
                 args.model_dir,
                 args.encoder,
                 manual_save=args.manual_save,
+                idle_seconds=args.model_idle_seconds,
+                topic=args.topic,
             )
             if args.out is None:
                 return fragments
@@ -151,14 +201,43 @@ def run(args: argparse.Namespace) -> dict | None:
             return restore(home, space, args.file)
         case "backup":
             return backup(home, space, args.file)
-    if args.action in {"verify", "resume", "audit", "index", "search"} or getattr(
+    if args.action not in {"serve", "import", "attach", "hook"} or getattr(
         args, "read_only", False
     ):
         path = database(home, space)
         if not path.is_file() or not path.stat().st_size:
             raise ValueError("No existing database for that space.")
-    store = Store(home, space)
+    store = Store(home, space, read_only=getattr(args, "read_only", False))
     match args.action:
+        case "topics":
+            return store.topics()
+        case "history":
+            return store.history(
+                source=args.source,
+                session=args.session,
+                topic=args.topic,
+                kind=args.kind,
+                limit=args.limit,
+                after=args.after,
+            )
+        case "read-event" | "read_event":
+            return store.read(args.id, args.offset, args.limit)
+        case "read-attachment":
+            return store.attachment(args.sha256, args.offset, args.limit)
+        case "redact":
+            return redact(store, args.to, args.event)
+        case "capture-errors":
+            if args.acknowledge and not (args.client and args.session):
+                raise ValueError("Provide --client and --session to acknowledge an alert.")
+            if not args.acknowledge and (args.client or args.session):
+                raise ValueError("Use --acknowledge to close a specific alert.")
+            return capture_errors(store, args.client, args.session)
+        case "alias":
+            from .ranking import aliases
+
+            return aliases(
+                store, args.operation, getattr(args, "term", None), getattr(args, "expansion", None)
+            )
         case "serve":
             from .search import SearchEngine
             from .server import build_server
@@ -169,6 +248,7 @@ def run(args: argparse.Namespace) -> dict | None:
                 model=selected(args.encoder),
                 read_only=args.read_only,
                 background=True,
+                idle_seconds=args.model_idle_seconds,
             )
             try:
                 build_server(
@@ -196,14 +276,16 @@ def run(args: argparse.Namespace) -> dict | None:
                 explain=args.explain,
             )
         case "resume":
-            return store.resume(args.topic)
+            return store.resume(args.topic, references=args.reference)
         case "audit":
             return audit(store, args.file, args.client, args.session)
         case "hook":
             event = json.load(sys.stdin)
             if not isinstance(event, dict):
                 raise ValueError("Expected a hook object.")
-            return hook(store, args.client, args.project, event, args.include_tools)
+            return hook(
+                store, args.client, args.project, event, args.include_tools, topic=args.topic
+            )
         case "import":
             return ingest(
                 store,
@@ -228,8 +310,16 @@ def run(args: argparse.Namespace) -> dict | None:
                     skipped_tool_records=stats[0],
                     missing_parts=stats[1],
                     capture_errors=db.execute("SELECT count(*) FROM capture_errors").fetchone()[0],
+                    acknowledged_errors=db.execute("SELECT count(*) FROM closed_errors").fetchone()[
+                        0
+                    ],
+                    redacted_events=db.execute(
+                        "SELECT count(*) FROM events WHERE kind='redacted'"
+                    ).fetchone()[0],
                 )
-            if args.strict and (any(stats) or result["capture_errors"]):
+            if args.strict and (
+                any(stats) or result["capture_errors"] or result["redacted_events"]
+            ):
                 raise ValueError(
                     "Known exclusions, gaps or capture errors. Run verify without --strict for counts."
                 )

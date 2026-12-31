@@ -3,46 +3,20 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import re
 import sqlite3
 import time
-import unicodedata
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS events(
- id INTEGER PRIMARY KEY,source TEXT NOT NULL, session TEXT NOT NULL, event_key TEXT NOT NULL,
- topic TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL, details TEXT NOT NULL,
- digest TEXT NOT NULL,saved_at TEXT NOT NULL,UNIQUE(source,session,event_key)
-) STRICT;
-CREATE INDEX IF NOT EXISTS by_kind ON events(topic,kind,id);
-CREATE INDEX IF NOT EXISTS by_topic ON events(topic,id);
-CREATE INDEX IF NOT EXISTS by_session ON events(source,session,id);
-CREATE INDEX IF NOT EXISTS correction_ids ON events(id) WHERE kind='correction';
-CREATE TRIGGER IF NOT EXISTS no_edit BEFORE UPDATE ON events
- BEGIN SELECT RAISE(ABORT,'events are immutable'); END;
-CREATE TRIGGER IF NOT EXISTS no_delete BEFORE DELETE ON events
- BEGIN SELECT RAISE(ABORT,'events are immutable'); END;
-CREATE TABLE IF NOT EXISTS objects(hash TEXT PRIMARY KEY,data BLOB NOT NULL) STRICT;
-CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(body,tokenize='unicode61');
-CREATE TABLE IF NOT EXISTS imports(
- source TEXT NOT NULL, session TEXT NOT NULL, topic TEXT NOT NULL,
- byte_offset INTEGER NOT NULL, lines INTEGER NOT NULL, fingerprint TEXT NOT NULL,
- include_tools INTEGER NOT NULL, skipped_tools INTEGER NOT NULL, omissions INTEGER NOT NULL,
- PRIMARY KEY(source,session)
-) STRICT;
-CREATE TABLE IF NOT EXISTS capture_errors(
- source TEXT NOT NULL, session TEXT NOT NULL,reason TEXT NOT NULL, PRIMARY KEY(source,session)
-) STRICT;
-PRAGMA user_version=1;
-"""
+from .revisions import latest, pending, valid_ids
+from .schema import BLOCK_SIZE, VERSION, digest, initialize, normalize, write_blocks
+
 MAX_BLOB = 32 * 1024 * 1024
 MAX_CHUNK = 32768
 KINDS = ("observation", "decision", "constraint", "progress", "question", "correction")
@@ -63,11 +37,7 @@ def encoded(value: Any) -> str:
     )
 
 
-def digest(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def identifier(value: str, label: str) -> str:
+def identifier(value: object, label: str) -> str:
     if (
         not isinstance(value, str)
         or not value.strip()
@@ -78,21 +48,11 @@ def identifier(value: str, label: str) -> str:
     return value
 
 
-def normalize(text: str) -> str:
-    # Turkish spelling with dotted and dotless I should work with ASCII keyboards too.
-    decomp = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
-    return "".join(c for c in decomp if not unicodedata.combining(c))
-
-
-def index_text(content: str, details: Json) -> str:
-    return normalize(content + "\n" + encoded(details))
-
-
-def search_terms(query: str, limit: int, offset: int) -> list[str]:
+def search_terms(query: str, limit: int, offset: int, *, semantic: bool = False) -> list[str]:
     if len(query) > 500 or not 1 <= limit <= 30 or not 0 <= offset < 2**63:
         raise ValueError("Use up to 500 characters, a limit of 1–30 and a nonnegative offset.")
     terms = re.findall(r"[^\W_]+", normalize(query))
-    if not 1 <= len(terms) <= 24:
+    if not terms or (not semantic and len(terms) > 24):
         raise ValueError("Use 1–24 search terms.")
     return terms
 
@@ -120,18 +80,22 @@ def lexical_hits(
         params.append(through)
     sql += " ORDER BY rank,words.rowid DESC LIMIT ? OFFSET ?"
     ids = [r[0] for r in db.execute(sql, (*params, limit, offset))]
+    return snippets(db, match, ids)
+
+
+def snippets(db: sqlite3.Connection, match: str, ids: list[int]) -> dict[int, str]:
     if not ids:
         return {}
     # Generate snippets only for selected rows, even for a very common term.
     marks = ",".join("?" for _ in ids)
-    snippets = dict(
+    found = dict(
         db.execute(
             f"""SELECT rowid,snippet(words,0,'[',']','…',24) FROM words
             WHERE words MATCH ? AND rowid IN ({marks})""",
             (match, *ids),
         )
     )
-    return {i: snippets[i][:500] for i in ids}
+    return {i: found[i][:500] for i in ids}
 
 
 def event_rows(db: sqlite3.Connection, ids: list[int]) -> dict[int, sqlite3.Row]:
@@ -163,19 +127,21 @@ def preview(row: sqlite3.Row, size: int = 350) -> Json:
 
 
 def correction_links(
-    db: sqlite3.Connection, topic: str | None, through: int
+    db: sqlite3.Connection, candidates: list[int], through: int
 ) -> dict[int, list[int]]:
     """Only a correction note with references establishes an edge. Never infer one from dates."""
-    sql = """SELECT id,json_extract(details,'$.references') FROM events
-             WHERE kind='correction' AND id<=?"""
-    params: tuple = (through,)
-    if topic is not None:
-        sql += " AND topic=?"
-        params += (topic,)
+    # Candidate rows already obey the topic filter. A legacy correction may
+    # live elsewhere, and must still be visible on the original record.
+    sql = """WITH RECURSIVE matches(id) AS (
+                 SELECT value FROM json_each(?)
+                 UNION SELECT event FROM links JOIN matches ON target=id
+                       WHERE correction=1 AND event<=?
+             )
+             SELECT target,event FROM matches JOIN links ON event=id
+             WHERE correction=1 ORDER BY event DESC"""
     links: dict[int, list[int]] = defaultdict(list)
-    for correction, refs in db.execute(sql + " ORDER BY id DESC", params):
-        for ref in json.loads(refs):
-            links[ref].append(correction)
+    for ref, correction in db.execute(sql, (encoded(candidates), through)):
+        links[ref].append(correction)
     return links
 
 
@@ -184,12 +150,20 @@ def event_hash(*fields: str) -> str:
 
 
 class Store:
-    def __init__(self, home: Path, space: str):
+    def __init__(self, home: Path, space: str, *, read_only: bool = False):
         self.space = space
         self.path = database(home, space)
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.read_only = read_only
         if self.path.is_symlink():
             raise ValueError("Database must not be a symlink.")
+        if self.read_only:
+            with closing(self.connect()) as db:
+                if db.execute("PRAGMA user_version").fetchone()[0] != VERSION:
+                    raise ValueError(
+                        "Read-only server requires a current schema. Run verify with write access first."
+                    )
+            return
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not self.path.exists():
             self.path.touch(mode=0o600, exist_ok=True)
         # Concurrent PRAGMA journal_mode changes can return SQLITE_BUSY immediately,
@@ -205,26 +179,17 @@ class Store:
 
     def _initialize(self) -> None:
         with closing(self.connect()) as db:
-            version = db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1):
-                raise ValueError(f"Unsupported ContextLink schema {version}")
-            if version == 0:
-                if (
-                    db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
-                    and db.execute("PRAGMA user_version").fetchone()[0] != 1
-                ):
-                    raise ValueError("Refusing to initialize an unrelated database.")
-                db.execute("PRAGMA journal_mode=WAL")
-                db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
+            initialize(db)
 
     def connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=5, isolation_level=None)
+        path = self.path.as_uri() + "?mode=ro" if self.read_only else self.path
+        db = sqlite3.connect(path, uri=self.read_only, timeout=5, isolation_level=None)
         db.row_factory = sqlite3.Row
-        db.execute("PRAGMA synchronous=FULL")
+        db.execute("PRAGMA query_only=ON" if self.read_only else "PRAGMA synchronous=FULL")
         return db
 
     @contextmanager
-    def transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+    def transaction(self, *, write: bool = False) -> Generator[sqlite3.Connection]:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db
@@ -251,7 +216,7 @@ class Store:
         for label, value in (
             ("source", source),
             ("session", session),
-            ("key", key),
+            ("key", key.removeprefix("note:") if kind in (*KINDS, "handoff") else key),
             ("topic", topic),
         ):
             identifier(value, label)
@@ -261,6 +226,17 @@ class Store:
             "SELECT id,digest FROM events WHERE source=? AND session=? AND event_key=?", fields[:3]
         ).fetchone()
         if prior:
+            # Normalize only the two fields whose representation changed in v2.
+            if prior["digest"] != sig and kind in (*KINDS, "handoff"):
+                raw = db.execute(
+                    "SELECT details FROM events WHERE id=?", (prior["id"],)
+                ).fetchone()[0]
+                legacy = json.loads(raw)
+                legacy["references"] = valid_ids(legacy.get("references"))
+                if kind == "handoff":
+                    legacy.setdefault("reviewed_corrections", [])
+                if legacy == details:
+                    sig = event_hash(*fields[:-1], raw)
             if prior["digest"] != sig:
                 raise Conflict(
                     f"Key already identifies different event {prior['id']}. Nothing overwritten."
@@ -272,25 +248,40 @@ class Store:
                 raise Conflict(
                     f"Stale handoff. Current head is {current}. Read resume and reconcile first."
                 )
-        for ref in details.get("references", []):
-            if (
-                type(ref) is not int
-                or not db.execute("SELECT 1 FROM events WHERE id=?", (ref,)).fetchone()
-            ):
+        references = valid_ids(details.get("references"))
+        for ref in references:
+            target = db.execute("SELECT topic FROM events WHERE id=?", (ref,)).fetchone()
+            if not target:
                 raise ValueError(f"Unknown reference {ref}")
+            if kind == "correction" and target["topic"] != topic:
+                raise ValueError(f"Write the correction in the same topic as event {ref}.")
+        if kind == "handoff":
+            required = pending(db, topic, latest(db, topic), references)
+            reviewed = set(valid_ids(details.get("reviewed_corrections")))
+            if reviewed - required:
+                raise ValueError(
+                    "Only acknowledge corrections reported by resume for these sources."
+                )
+            missing = required - reviewed - set(references)
+            if missing:
+                raise Conflict(
+                    f"Review corrections {sorted(missing)[:20]}. Call resume with the proposed "
+                    "references, read_event, then pass reviewed_corrections with the revised handoff."
+                )
         for file in details.get("files", []):
             sha = file["sha256"]
             data = (objects or {})[sha]
             if len(data) > MAX_BLOB or file["size"] != len(data) or digest(data) != sha:
                 raise ValueError("Attachment size or digest mismatch.")
-            db.execute("INSERT OR IGNORE INTO objects VALUES (?,?)", (sha, data))
+            if db.execute("INSERT OR IGNORE INTO objects VALUES (?,?)", (sha, data)).rowcount:
+                write_blocks(db, sha, data)
         cur = db.execute(
             "INSERT INTO events(source,session,event_key,topic,kind,content,details,digest,saved_at) VALUES(?,?,?,?,?,?,?,?,?)",
             (*fields, sig, now()),
         )
         db.execute(
             "INSERT INTO words(rowid,body) VALUES (?,?)",
-            (cur.lastrowid, index_text(content, details)),
+            (cur.lastrowid, normalize(content)),
         )
         return {"id": cur.lastrowid, "duplicate": False}
 
@@ -305,19 +296,24 @@ class Store:
         text: str,
         references: list[int] | None = None,
         previous: int | None = None,
+        reviewed_corrections: list[int] | None = None,
     ) -> Json:
         identifier(key, "key")
         if not text.strip() or len(text) > 100_000:
             raise ValueError("Write 1–100000 characters or split the note.")
         if kind not in (*KINDS, "handoff") or (kind == "handoff") != (previous is not None):
             raise ValueError("Only a handoff has a previous revision.")
-        if len(references or []) > 50:
+        references = valid_ids(references)
+        if len(references) > 50:
             raise ValueError("At most 50 event references per entry.")
         if kind == "correction" and not references:
             raise ValueError("Link the event being corrected.")
         details: Json = {"references": references or []}
         if previous is not None:
             details["previous"] = previous
+            details["reviewed_corrections"] = sorted(valid_ids(reviewed_corrections))
+        elif reviewed_corrections is not None:
+            raise ValueError("Only a handoff can acknowledge corrections.")
         with self.transaction(write=True) as db:
             return self.append(
                 db,
@@ -330,16 +326,21 @@ class Store:
                 details=details,
             )
 
-    def resume(self, topic: str = "main", limit: int = 6) -> Json:
+    def resume(
+        self, topic: str = "main", limit: int = 6, references: list[int] | None = None
+    ) -> Json:
         identifier(topic, "topic")
         if not 1 <= limit <= 20:
             raise ValueError("Use a limit of 1–20.")
         with self.transaction() as db:
             head = self.head(db, topic)
-            checkpoint = db.execute(
-                "SELECT * FROM events WHERE topic=? AND kind='handoff' ORDER BY id DESC LIMIT 1",
-                (topic,),
-            ).fetchone()
+            checkpoint = latest(db, topic)
+            proposed = valid_ids(references)
+            if len(proposed) > 50:
+                raise ValueError("At most 50 event references per entry.")
+            for ref in proposed:
+                if not db.execute("SELECT 1 FROM events WHERE id=?", (ref,)).fetchone():
+                    raise ValueError(f"Unknown reference {ref}")
             checkpoint_id = checkpoint["id"] if checkpoint else 0
             recent = db.execute(
                 "SELECT * FROM events WHERE topic=? AND id>? ORDER BY id DESC LIMIT ?",
@@ -370,17 +371,28 @@ class Store:
                 "head": head,
                 "handoff": preview(checkpoint, 3000) if checkpoint else None,
                 "handoff_id": checkpoint_id,
+                "pending_corrections": sorted(pending(db, topic, checkpoint, proposed)),
                 "last_user_message": preview(user_message, 1000) if user_message else None,
                 "recent_notes": [preview(r) for r in landmarks],
                 "since_handoff": count,
                 "recent": [preview(r) for r in reversed(recent)],
                 "earlier_omitted": count - len(recent),
                 "capture": {
+                    "redacted_events": db.execute(
+                        "SELECT count(*) FROM events WHERE topic=? AND kind='redacted'", (topic,)
+                    ).fetchone()[0],
                     "skipped_tool_records": missed[0],
                     "missing_parts": missed[1],
                     "space_errors": [dict(e) for e in errors],
                 },
             }
+
+    def topics(self) -> Json:
+        with self.transaction() as db:
+            rows = db.execute("""SELECT topic,max(id) AS head,count(*) AS events,
+                coalesce(max(id) FILTER(WHERE kind='handoff'),0) AS handoff_id
+                FROM events GROUP BY topic ORDER BY head DESC""")
+            return {"space": self.space, "topics": [dict(r) for r in rows]}
 
     def history(
         self,
@@ -413,17 +425,38 @@ class Store:
         }
 
     def search(
-        self, query: str, *, topic: str | None = None, limit: int = 10, offset: int = 0
+        self,
+        query: str,
+        *,
+        topic: str | None = None,
+        limit: int = 10,
+        offset: int = 0,
+        fallback: bool = False,
+        anchors: list[str] | None = None,
     ) -> Json:
         """The unbounded, strict FTS5 baseline. MCP uses SearchEngine by default."""
         tokens = search_terms(query, limit, offset)
-        match = " AND ".join(f'"{word}"' for word in tokens)
+        strategies = [("exact", " AND ".join(f'"{word}"' for word in tokens))]
+        if fallback and anchors:
+            strategies = [("identifier", " AND ".join(f'"{key}"' for key in anchors))]
+        elif fallback:
+            prefixes = [f'"{t}"*' if len(t) >= 4 else f'"{t}"' for t in tokens]
+            strategies.append(("prefix", " AND ".join(prefixes)))
+            meaningful = [f'"{t}"*' for t in tokens if len(t) >= 4]
+            if meaningful and len(tokens) > 1:
+                strategies.append(("partial", " OR ".join(meaningful)))
         with self.transaction() as db:
-            hits = lexical_hits(db, match, topic, limit + 1, offset)
+            for name, match in strategies:
+                strategy = name
+                hits = lexical_hits(db, match, topic, limit + 1, offset)
+                # Preserve one strategy across all pages, including an empty last page.
+                if hits or (offset and len(strategies) > 1 and lexical_hits(db, match, topic, 1)):
+                    break
             ids = list(hits)[:limit]
             rows = event_rows(db, ids)
-            corrections = correction_links(db, topic, 2**63 - 1)
+            corrections = correction_links(db, ids, 2**63 - 1)
         return {
+            **({"lexical_strategy": strategy} if fallback else {}),
             "matches": [
                 {
                     **preview(rows[i], 200),
@@ -441,8 +474,7 @@ class Store:
             if row is None:
                 raise ValueError(f"Event {event_id} not found in this space.")
             corrections = db.execute(
-                """SELECT DISTINCT e.id FROM events e, json_each(e.details,'$.references') r
-                WHERE e.kind='correction' AND r.value=? ORDER BY e.id""",
+                "SELECT event FROM links WHERE correction=1 AND target=? ORDER BY event",
                 (event_id,),
             ).fetchall()
             if not 0 <= offset <= len(row["content"]) or not 1 <= limit <= MAX_CHUNK:
@@ -481,16 +513,36 @@ class Store:
         return data
 
     def attachment(self, sha256: str, offset: int = 0, limit: int = 12000) -> Json:
-        data = self.blob(sha256)
-        if not 0 <= offset <= len(data) or not 1 <= limit <= 24000:
-            raise ValueError("Invalid byte offset or limit. Maximum 24000 bytes.")
-        end = offset + limit
+        # Verify only touched blocks in this read snapshot. A full verify()
+        # still checks the original SHA-256 as well as every block.
+        with self.transaction() as db:
+            row = db.execute(
+                "SELECT rowid,length(data) FROM objects WHERE hash=?", (sha256,)
+            ).fetchone()
+            if not row:
+                raise ValueError("Attachment not found in this space.")
+            rowid, size = row
+            if not 0 <= offset <= size or not 1 <= limit <= 262144:
+                raise ValueError("Invalid byte offset or limit. Maximum 262144 bytes.")
+            end = min(offset + limit, size)
+            start = offset - offset % BLOCK_SIZE
+            data = bytearray()
+            with db.blobopen("objects", "data", rowid, readonly=True) as stream:
+                stream.seek(start)
+                for pos in range(start, end, BLOCK_SIZE):
+                    block = stream.read(BLOCK_SIZE)
+                    expected = db.execute(
+                        "SELECT digest FROM object_blocks WHERE hash=? AND offset=?", (sha256, pos)
+                    ).fetchone()
+                    if not expected or digest(block) != expected[0]:
+                        raise ValueError("Damaged attachment. Restore a verified backup.")
+                    data.extend(block)
         return {
             "sha256": sha256,
-            "size": len(data),
+            "size": size,
             "offset": offset,
-            "next_offset": end if end < len(data) else None,
-            "base64": base64.b64encode(data[offset:end]).decode(),
+            "next_offset": end if end < size else None,
+            "base64": base64.b64encode(data[offset - start : end - start]).decode(),
         }
 
     def verify(self) -> Json:
@@ -519,8 +571,17 @@ class Store:
                 if actual != row["digest"]:
                     raise ValueError(f"Event {k} digest mismatch.")
                 info = json.loads(row["details"])
+                refs = set(info.get("references", []))
+                actual_links = {
+                    (link[0], link[1])
+                    for link in db.execute(
+                        "SELECT target,correction FROM links WHERE event=?", (k,)
+                    )
+                }
+                if actual_links != {(ref, row["kind"] == "correction") for ref in refs}:
+                    raise ValueError(f"Event {k} reference index mismatch.")
                 word = db.execute("SELECT body FROM words WHERE rowid=?", (k,)).fetchone()
-                if not word or word[0] != index_text(row["content"], info):
+                if not word or word[0] != normalize(row["content"]):
                     raise ValueError(f"Search index mismatch at {k}.")
                 for file in info.get("files", []):
                     found = db.execute(
@@ -534,5 +595,36 @@ class Store:
             for sha, data in db.execute("SELECT hash,data FROM objects"):
                 if digest(data) != sha:
                     raise ValueError(f"Object {sha} is damaged.")
+                chunks = dict(
+                    db.execute("SELECT offset,digest FROM object_blocks WHERE hash=?", (sha,))
+                )
+                if chunks != {
+                    i: digest(data[i : i + BLOCK_SIZE]) for i in range(0, len(data), BLOCK_SIZE)
+                }:
+                    raise ValueError(f"Object {sha} block index mismatch.")
                 files += 1
             return {"space": self.space, "verified_events": events, "verified_files": files}
+
+
+def spaces(home: Path) -> list[str]:
+    """Listing a directory must never create, migrate or open unrelated workspaces for writing."""
+    names = []
+    for path in sorted(home.expanduser().glob("*.sqlite3")):
+        if (
+            path.is_symlink()
+            or not path.is_file()
+            or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", path.stem)
+        ):
+            continue
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                if (
+                    db.execute(
+                        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('events','imports','words','objects')"
+                    ).fetchone()[0]
+                    == 4
+                ):
+                    names.append(path.stem)
+        except sqlite3.DatabaseError:
+            continue
+    return names

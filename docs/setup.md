@@ -19,12 +19,28 @@ The last command starts two independent MCP server processes against a temporary
 | Option | Environment variable | Default or scope |
 |---|---|---|
 | `--home` | `CONTEXTLINK_HOME` | Each workspace has a database under `~/.contextlink` by default. |
-| `--space` | — | Required for every command except `model`. |
+| `--space` | — | Required except for `model`, `spaces` and global options such as `--version`. |
 | `--encoder` | `CONTEXTLINK_ENCODER` | Defaults to `bge-m3`. Use `e5-small` to reduce memory use. |
 | `--model-dir` | `CONTEXTLINK_MODEL_DIR` | Defaults to a directory under `~/.cache/contextlink/` for the selected model and revision. |
 | `--client` | — | Identifies the source of MCP writes. Use `codex` or `claude` for configuration and imports. |
 
 Use the same `--home`, `--space`, and `--encoder` for clients sharing a project. A workspace name must be 1–63 characters long. Start with a lowercase ASCII letter or digit. The remaining characters can also include hyphens and underscores. Each workspace uses one file named `<space>.sqlite3`. Keep the live database on a local disk, away from network drives and cloud sync folders.
+
+## Upgrade and inspect a workspace
+
+Before upgrading, stop the old servers and make a backup with the old version. The first writable open in 0.3.0 migrates schema 1 to 2 in a transaction. Run `uv run --frozen contextlink --space demo verify` to perform and check the upgrade, then restart both clients on the same version. Allow time to rebuild full-text entries and attachment checksums. A `--read-only` server will reject an old schema. To roll back, restore the pre-upgrade snapshot to a new space with the previous release.
+
+Use the IDs returned by your workspace in place of the sample numbers below. Follow `next_after` for history and `next_offset` for longer records.
+
+```sh
+uv run --frozen contextlink spaces
+uv run --frozen contextlink --space demo topics
+uv run --frozen contextlink --space demo history --topic main --limit 10
+uv run --frozen contextlink --space demo read-event 42 --offset 0
+uv run --frozen contextlink --space demo resume --topic report --reference 42
+```
+
+For a handoff, pass the proposed source IDs as `references` to MCP `resume`. Read each ID in `pending_corrections` before relying on the summary. Pass the revised text, source IDs, `reviewed_corrections` and `expected_head` to `save_handoff`. Keep relevant sources linked in every new summary. A change in another topic can require review even when this topic's head has stayed the same.
 
 ## Prepare the search model
 
@@ -36,6 +52,8 @@ uv run --frozen contextlink model fetch
 `model fetch` downloads a pinned revision from Hugging Face. It checks the size and SHA-256 digest of both the tokenizer and the ONNX model. If an existing file fails verification, the command leaves it untouched. Inspect the path in `model status` and select an empty `--model-dir` if necessary.
 
 Search never starts a download. If the model is missing, the default hybrid search returns keyword results and explains the fallback in `fallback_reason`. A request for semantic search alone returns an error.
+
+Each MCP process loads the selected model on demand. Add `--model-idle-seconds 300` to `config` or `serve` to release the model and matrix after five idle minutes. The next search reloads them. The default of `0` keeps them in memory.
 
 ## Generate client settings
 
@@ -99,9 +117,31 @@ uv run --frozen contextlink --space demo config --client claude --project "$PROJ
 
 Codex transcripts live under `$CODEX_HOME/sessions` and Claude Code transcripts under `$CLAUDE_CONFIG_DIR/projects`. The default base directories are `~/.codex` and `~/.claude`, respectively. When a transcript is unavailable, a prompt or final reply may appear as an unverified `prompt_snapshot` or `stop_snapshot`.
 
+Add `--topic review` to `config --capture` to route a new session to a specific topic. The default is `main`. Each imported session keeps one topic and tool policy.
+
+### Recover from a capture failure
+
+Live capture waits for an unfinished line. A malformed complete record or a Claude Code record outside the project leaves a `gap` and the capture continues. Check `resume.capture.missing_parts` and inspect the corresponding line locally. A different session, incompatible client or changed file stops the import. Correct the source and retry. For an ended session that cannot be replayed, review the error before acknowledging it.
+
+```sh
+uv run --frozen contextlink --space demo capture-errors
+uv run --frozen contextlink --space demo capture-errors --acknowledge --client codex --session session-1
+```
+
+Acknowledgment moves the alert to the local history. It cannot restore omitted data or hide a recorded gap.
+
 ### Sensitive data
 
 `--include-tools` also stores tool inputs and outputs. These can contain credentials or customer data. ContextLink does not automatically anonymize messages or attachments. Keep the same capture policy throughout a session.
+
+If you accidentally archive sensitive material, create a separate workspace. Replace the sample IDs with the affected events.
+
+```sh
+uv run --frozen contextlink --space demo redact --event 42 --event 51 --to demo-clean
+uv run --frozen contextlink --space demo-clean verify
+```
+
+`redact` preserves IDs, topics, timestamps and import cursors. It replaces selected events, other parts of the same imported line, shared attachments and linked dependents with markers. It omits aliases and vector caches. Inspect `redacted_ids` and check for separately copied text. Unlinked copies, original logs, the source workspace and previous backups may still contain the data. Rotate exposed credentials. Switch both clients to the new space deliberately.
 
 ## Import and audit transcripts
 
@@ -117,7 +157,9 @@ uv run --frozen contextlink --space demo attach --key attachment-1 /path/to/repo
 
 `audit` reads the source again using the stored import settings. It checks supported content, ordering, attachments, and metadata. It reports the line number of the first mismatched record. If the file was truncated or rewritten, preserve the original import and use a new session ID.
 
-Attachments can be up to 32 MiB each. `view_image` displays PNG, JPEG, GIF, and WebP images up to 4 MiB. `read_attachment` pages through the file by byte offset. Decode each Base64 chunk separately and concatenate the bytes in order. ContextLink never follows external links automatically. If you receive the original file later, archive it with `attach` and link a correction to the corresponding `gap` record.
+Text over 100,000 characters is split at character boundaries with `text_offset` and `original_length`. Explicit imports roll back on invalid JSON or a line over 48 MiB. Live capture marks such a line as omitted and keeps a digest for `audit`.
+
+Attachments can be up to 32 MiB each. `view_image` displays PNG, JPEG, GIF, and WebP images up to 4 MiB. `read_attachment` and CLI `read-attachment SHA256 --offset 0 --limit 262144` page through the file by byte offset. Each call verifies the touched 64 KiB blocks. Decode each Base64 chunk separately and concatenate the bytes in order. ContextLink never follows external links automatically. If you receive the original file later, archive it with `attach` and link a correction to the corresponding `gap` record.
 
 ## Manage the index
 
@@ -142,18 +184,31 @@ uv run --frozen contextlink --encoder e5-small --space demo index --status
 
 `index --rebuild` replaces only the derived vectors. Messages, attachments, and event IDs remain intact. See the [architecture guide](architecture.md) for ranking and background indexing, and the [benchmark report](benchmarks.md) for the impact of model choice.
 
+### Workspace aliases
+
+```sh
+uv run --frozen contextlink --space demo alias set SLO "service level objective"
+uv run --frozen contextlink --space demo alias list
+uv run --frozen contextlink --space demo search "SLO" --explain
+uv run --frozen contextlink --space demo alias remove SLO
+```
+
+Hybrid and semantic queries expand whole tokens once. Use `--mode lexical` to search the literal abbreviation. When hybrid search falls back to words, `lexical_strategy` identifies the match rule. Check partial matches against the original text.
+
 ## Back up and restore a workspace
 
 ```sh
 SNAPSHOT_DIR="$(mktemp -d)"
-uv run --frozen contextlink --space demo verify --strict
+uv run --frozen contextlink --space demo verify
 uv run --frozen contextlink --space demo backup "$SNAPSHOT_DIR/demo.sqlite3"
 uv run --frozen contextlink --space demo-restored restore "$SNAPSHOT_DIR/demo.sqlite3"
-uv run --frozen contextlink --space demo-restored verify --strict
+uv run --frozen contextlink --space demo-restored verify
 ```
 
 This example writes a snapshot to a temporary directory. The restored `demo-restored` workspace lives under the configured data directory. Choose a new workspace name for each restore. Keep long-term backups in a separate location with restricted access.
 
 `backup` uses the [SQLite Online Backup API](https://www.sqlite.org/backup.html) to create a consistent snapshot and verify the source records in the copy. Copying only the main file of an open database can omit changes still in the write-ahead log.
 
-`verify` checks SQLite integrity, event order, content hashes, full-text index entries, attachments, and existing vector blocks. With `--strict`, known gaps, skipped tool records, and capture errors also cause the check to fail. Verification cannot detect content the client never supplied.
+`verify` checks SQLite integrity, event order, content hashes, full-text index entries, attachments, and existing vector blocks. Use `verify --strict` only when you require completeness. It also fails on known gaps, skipped tool records, redactions and open capture errors. The default tool policy intentionally omits tool data.
+
+`restore` accepts a standalone snapshot on read-only media. It refuses files with SQLite sidecars. If hard links are unavailable, publishing a snapshot uses an exclusive copy. After an interrupted copy, verify the destination before using it. Verification cannot detect content the client never supplied.

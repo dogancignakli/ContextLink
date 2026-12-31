@@ -333,9 +333,15 @@ class Matrix:
         return target
 
     def nearest(self, query: np.ndarray, topic: str | None, limit: int) -> list[Hit]:
+        return self.ranked(query, topic, limit, [])[0]
+
+    def ranked(
+        self, query: np.ndarray, topic: str | None, limit: int, eligible: list[int]
+    ) -> tuple[list[Hit], list[Hit]]:
+        """Use one dot product for the global and identifier-scoped rankings."""
         n = self.loaded.total
         if not n or (topic is not None and topic not in self.topics):
-            return []
+            return [], []
         ids, starts, ends, topics = self.meta[:, :n]
         # Unit vectors make a dot product equal to cosine similarity.
         scores = self.data[:n] @ query
@@ -344,6 +350,19 @@ class Matrix:
         groups = self.groups
         # A long message gets one vote, from its highest-scoring passage.
         best = scores if len(groups) == n else np.maximum.reduceat(scores, groups)
+        global_hits = self._select(best, scores, limit)
+        if not eligible:
+            return global_hits, []
+        # Passage groups and event IDs have the same ascending order. Avoid
+        # loading vectors for exact matches into a second dense matrix.
+        members = np.isin(ids[groups], eligible)
+        filtered = self._select(np.where(members, best, -np.inf), scores, limit)
+        return global_hits, filtered
+
+    def _select(self, best: np.ndarray, scores: np.ndarray, limit: int) -> list[Hit]:
+        n = self.loaded.total
+        ids, starts, ends = self.meta[:3, :n]
+        groups = self.groups
         if len(best) > limit:
             cutoff = np.partition(best, -limit)[-limit]
             higher = np.flatnonzero(best > cutoff)

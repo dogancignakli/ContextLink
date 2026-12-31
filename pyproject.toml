@@ -1,6 +1,10 @@
 [project]
 name = "contextlink"
-version = "0.2.0"
+version = "0.3.0"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "ContextLink maintainers"}]
 description = "Local, evidence-backed conversation handoffs over MCP"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,11 +14,20 @@ dependencies = [
     "tokenizers>=0.22.1,<0.23",
 ]
 
+[project.urls]
+Repository = "https://github.com/dogancignakli/ContextLink"
+Issues = "https://github.com/dogancignakli/ContextLink/issues"
+Documentation = "https://github.com/dogancignakli/ContextLink/blob/main/docs/setup.md"
+
 [project.scripts]
 contextlink = "contextlink.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=9,<10", "ruff>=0.15,<1"]
+dev = [
+    "pytest>=9,<10",
+    "ruff>=0.15,<1",
+    "ty>=0.0.1",
+]
 
 [build-system]
 requires = ["hatchling>=1.27"]

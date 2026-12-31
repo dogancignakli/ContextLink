@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .store import lexical_hits, normalize
+from .store import Json, Store, identifier, normalize
 
 if TYPE_CHECKING:
     from .vectors import Hit
@@ -17,30 +17,75 @@ RRF_K = 60
 CLOSE_GAP = 0.01
 
 
+TOKEN = re.compile(r"[^\W_]+(?:[-_.][^\W_]+)*")
+
+
 def identifiers(query: str) -> list[str]:
-    """Select mixed letter/number keys, e.g. PR-841, V2 and AB_91. Keep FTS operators inert."""
-    words = re.findall(r"[^\W_]+(?:[-_.][^\W_]+)*", normalize(query))
-    return [
-        " ".join(re.findall(r"[^\W_]+", word))
-        for word in words
-        if any(c.isalpha() for c in word) and any(c.isdigit() for c in word)
-    ]
+    """A separate numeric segment distinguishes PR-841 from labels such as v2 or mp3."""
+    result = []
+    for token in TOKEN.findall(normalize(query)):
+        parts = re.split(r"[-_.]", token)
+        if any(p.isdecimal() for p in parts) and any(p.isalpha() for p in parts):
+            result.append(" ".join(parts))
+    return list(dict.fromkeys(result))
 
 
-def candidates(
-    db: sqlite3.Connection, query: str, terms: list[str], topic: str | None, through: int
-) -> tuple[dict[int, str], set[int]]:
-    """An identifier in a long question can match even if the surrounding words do not."""
-    anchors = identifiers(query)
-    expression = " AND ".join(f'"{t}"' for t in (anchors or terms))
-    hits = lexical_hits(db, expression, topic, WINDOW, through=through)
-    if not anchors:
-        return hits, set()
-    if not hits and len(anchors) > 1:
-        hits = lexical_hits(
-            db, " OR ".join(f'"{a}"' for a in anchors), topic, WINDOW, through=through
-        )
-    return hits, set(hits)
+def residual(query: str) -> str:
+    """Use the code for selection and the remaining question for embedding."""
+    stripped = TOKEN.sub(lambda m: " " if identifiers(m[0]) else m[0], query)
+    stripped = " ".join(stripped.split())
+    return stripped if any(c.isalnum() for c in stripped) else query
+
+
+def aliases(
+    store: Store, operation: str, term: str | None = None, expansion: str | None = None
+) -> Json:
+    with store.transaction(write=operation != "list") as db:
+        if operation != "list":
+            key = normalize(identifier(term, "term"))
+            if not TOKEN.fullmatch(key):
+                raise ValueError("An alias must be one word or code.")
+            if operation == "set":
+                value = identifier(expansion, "expansion")
+                if not TOKEN.search(value):
+                    raise ValueError("Use a searchable expansion.")
+                db.execute("INSERT OR REPLACE INTO aliases VALUES (?,?)", (key, value))
+            elif operation == "remove":
+                db.execute("DELETE FROM aliases WHERE term=?", (key,))
+            else:
+                raise ValueError("Unknown alias operation.")
+        return {"aliases": dict(db.execute("SELECT term,expansion FROM aliases ORDER BY term"))}
+
+
+def expand(db: sqlite3.Connection, query: str) -> str:
+    # One pass only. Replacements are local search inputs, never stored message edits.
+    keys = {normalize(t) for t in TOKEN.findall(query)}
+    if not keys:
+        return query
+    marks = ",".join("?" for _ in keys)
+    mapping = dict(
+        db.execute(f"SELECT term,expansion FROM aliases WHERE term IN ({marks})", tuple(keys))
+    )
+    return TOKEN.sub(lambda m: mapping.get(normalize(m[0]), m[0]), query) if mapping else query
+
+
+def expression(anchors: list[str]) -> str:
+    return " AND ".join(f'"{a}"' for a in anchors)
+
+
+def identifier_rows(
+    db: sqlite3.Connection, anchors: list[str], topic: str | None, through: int
+) -> list[int]:
+    """Find the entire eligible set BEFORE top-k selection. Skip BM25 and snippet extraction."""
+    sql = "SELECT words.rowid FROM words"
+    if topic is not None:
+        sql += " CROSS JOIN events e ON e.id=words.rowid"
+    sql += " WHERE words MATCH ? AND words.rowid<=?"
+    args: list[object] = [expression(anchors), through]
+    if topic is not None:
+        sql += " AND e.topic=?"
+        args.append(topic)
+    return [r[0] for r in db.execute(sql, args)]
 
 
 @dataclass

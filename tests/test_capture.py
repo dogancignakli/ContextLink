@@ -252,3 +252,121 @@ def test_hook_refuses_wrong_project_or_transcript_and_reports_missing(tmp_path, 
     with pytest.raises(ValueError, match="scope mismatch"):
         hook(db, "codex", proj, event)
     assert len(db.history()["events"]) == 1
+
+
+def test_live_gaps_are_auditable_and_do_not_block_later_messages(tmp_path, db):
+    from contextlink.transcripts import audit
+
+    path = tmp_path / "source.jsonl"
+    project = tmp_path / "project"
+    write(path, claude("user", "before") | {"cwd": str(project), "sessionId": "s"})
+    with path.open("ab") as f:
+        f.write(b'{"invalid":\n')
+    write(
+        path,
+        claude("user", "excluded") | {"cwd": str(tmp_path / "elsewhere")},
+        {"type": "assistant", "message": None},
+        claude("assistant", "after"),
+        append=True,
+    )
+    args = dict(client="claude", session="s", project=project, live=True)
+    result = ingest(db, path, **args)
+    assert result["missing_parts"] == 3
+    assert [e["kind"] for e in db.history()["events"]] == ["user", "gap", "gap", "gap", "assistant"]
+    assert db.read(3)["details"]["line"] == 3
+    assert db.read(5)["text"] == "after"
+    assert "excluded" not in json.dumps(db.history())
+    assert ingest(db, path, **args)["new_events"] == 0
+    write(path, claude("user", "next turn"), append=True)
+    assert ingest(db, path, **args)["new_events"] == 1
+    assert audit(db, path, "claude", "s")["missing_parts"] == 3
+    path.write_bytes(path.read_bytes().replace(b"excluded", b"modified"))
+    with pytest.raises(ValueError, match="mismatch at line 3"):
+        audit(db, path, "claude", "s")
+
+
+def test_large_messages_split_by_unicode_characters_and_round_trip(tmp_path, db):
+    from contextlink.transcripts import MAX_MESSAGE_CHARS, audit
+
+    path = tmp_path / "large.jsonl"
+    text = ("ü🙂" * 500_000) + "!"
+    write(path, codex("assistant", text))
+    count = ingest(db, path, "codex", "s")["new_events"]
+    assert count == 11
+    restored = []
+    for i in range(1, count + 1):
+        offset = 0
+        while offset is not None:
+            item = db.read(i, offset, 32768)
+            assert item["length"] <= MAX_MESSAGE_CHARS
+            assert item["details"]["text_offset"] == (i - 1) * MAX_MESSAGE_CHARS
+            assert item["details"]["original_length"] == len(text)
+            restored.append(item["text"])
+            offset = item["next_offset"]
+    assert "".join(restored) == text
+    assert audit(db, path, "codex", "s")["matched_events"] == count
+
+
+def test_live_oversize_and_incomplete_tail_are_distinct(tmp_path, db, monkeypatch):
+    from contextlink.transcripts import audit
+
+    monkeypatch.setattr("contextlink.transcripts.MAX_LINE_BYTES", 256)
+    path = tmp_path / "s.jsonl"
+    path.write_bytes(b"x" * 140_000)
+    pending = ingest(db, path, "claude", "s", live=True)
+    assert pending["partial_line"] and not pending["lines"]
+    with path.open("ab") as f:
+        f.write(b"\n")
+    write(path, claude("assistant", "complete"), append=True)
+    strict = Store(tmp_path, "strict")
+    with pytest.raises(ValueError, match="exceeds"):
+        ingest(strict, path, "claude", "s")
+    assert strict.resume()["head"] == 0
+    result = ingest(db, path, "claude", "s", live=True)
+    assert result["lines"] == 2 and result["missing_parts"] == 1
+    assert db.read(2)["text"] == "complete"
+    assert audit(db, path, "claude", "s")["matched_events"] == 2
+
+
+@pytest.mark.parametrize("client", ["claude", "codex"])
+def test_live_client_or_session_mismatch_remains_fatal(tmp_path, db, client):
+    path = tmp_path / "s.jsonl"
+    bad = (
+        {"type": "session_meta", "payload": {"id": "other"}}
+        if client == "codex"
+        else claude("user", "not this session") | {"sessionId": "other"}
+    )
+    message = codex if client == "codex" else claude
+    write(path, message("user", "ok"), bad, message("assistant", "later"))
+    with pytest.raises(ValueError, match="scope mismatch"):
+        ingest(db, path, client, "s", project=tmp_path, live=True)
+    assert db.resume()["head"] == 0
+    assert db.resume()["capture"]["space_errors"]
+
+
+def test_topic_hook_and_late_stop_snapshot(tmp_path, db, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    log = tmp_path / "projects" / "s.jsonl"
+    log.parent.mkdir()
+    write(log, claude("user", "first"))
+    event = {
+        "session_id": "s",
+        "cwd": str(tmp_path),
+        "transcript_path": str(log),
+        "hook_event_name": "UserPromptSubmit",
+    }
+    reply = hook(db, "claude", tmp_path, event, topic="work")
+    hint = reply["hookSpecificOutput"]["additionalContext"]
+    assert "latest event 1" in hint and "Save a handoff" not in hint
+    stop = event | {"hook_event_name": "Stop", "last_assistant_message": "flush pending"}
+    for _ in range(2):
+        hook(db, "claude", tmp_path, stop, topic="work")
+    assert db.read(2)["kind"] == "stop_snapshot"
+    write(log, claude("assistant", "flush pending"), append=True)
+    hook(db, "claude", tmp_path, stop, topic="work")
+    assert db.resume("work")["head"] == 3 and db.resume()["head"] == 0
+    write(log, claude("assistant", "private") | {"cwd": str(tmp_path.parent)}, append=True)
+    hook(db, "claude", tmp_path, stop | {"last_assistant_message": "private"}, topic="work")
+    assert db.read(4)["kind"] == "gap"
+    assert not db.search("private")["matches"]
+    assert db.resume("work")["head"] == 4

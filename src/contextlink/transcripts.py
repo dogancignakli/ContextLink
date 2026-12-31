@@ -4,14 +4,23 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import json
 import mimetypes
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from importlib import import_module
 from pathlib import Path
 
-from .store import MAX_BLOB, Json, Store, digest, encoded, identifier
+from .store import MAX_BLOB, Json, Store, digest, encoded, identifier, now
+
+MAX_MESSAGE_CHARS = 100_000
+MAX_LINE_BYTES = 48 * 1024 * 1024
+
+
+class UnsafeTranscript(ValueError):
+    """A file-level mismatch must stop capture without advancing the cursor."""
 
 
 @dataclass
@@ -207,6 +216,31 @@ def capture_error(store: Store, client: str, session: str, reason: str) -> None:
         )
 
 
+def capture_errors(store: Store, client: str | None = None, session: str | None = None) -> Json:
+    """Explicitly close one alert, keeping a separate audit trail."""
+    if (client is None) != (session is None):
+        raise ValueError("Specify both client and session to acknowledge an alert.")
+    with store.transaction(write=client is not None) as db:
+        if client is not None:
+            row = db.execute(
+                "DELETE FROM capture_errors WHERE source=? AND session=? RETURNING reason",
+                (client, session),
+            ).fetchone()
+            if not row:
+                raise ValueError("No open capture error for that client and session.")
+            db.execute(
+                "INSERT INTO closed_errors VALUES (?,?,?,?)", (client, session, row[0], now())
+            )
+        return {
+            "open": [
+                dict(r) for r in db.execute("SELECT * FROM capture_errors ORDER BY source,session")
+            ],
+            "acknowledged": [
+                dict(r) for r in db.execute("SELECT * FROM closed_errors ORDER BY rowid DESC")
+            ],
+        }
+
+
 def ingest(
     store: Store,
     path: Path,
@@ -218,7 +252,7 @@ def ingest(
     live: bool = False,
     project: Path | None = None,
 ) -> Json:
-    """Commit a contiguous batch and its cursor together. Retries never advance past bad input."""
+    """Commit records, explicit live gaps and their cursor together. File imports stay strict."""
     identifier(session, "session")
     identifier(topic, "topic")
     if client not in {"codex", "claude"}:
@@ -242,7 +276,7 @@ def _stream(path: Path):
             yield stream
         return
     try:
-        from compression import zstd
+        zstd = import_module("compression.zstd")
     except ImportError as exc:
         raise ValueError("Use Python 3.14+ to read .jsonl.zst archives.") from exc
     try:
@@ -253,7 +287,14 @@ def _stream(path: Path):
 
 
 def _parse_line(
-    raw: bytes, lines: int, client: str, include_tools: bool, project: Path | None, session: str
+    raw: bytes,
+    lines: int,
+    client: str,
+    include_tools: bool,
+    project: Path | None,
+    session: str,
+    *,
+    split: bool = True,
 ) -> tuple[list[Part], int]:
     if not raw.strip():
         return [], 0
@@ -267,21 +308,62 @@ def _parse_line(
     if (client == "codex" and record_type in {"user", "assistant"}) or (
         client == "claude" and record_type in {"session_meta", "response_item", "event_msg"}
     ):
-        raise ValueError(f"Transcript format does not match --client {client} at line {lines}.")
+        raise UnsafeTranscript(
+            f"Transcript format does not match --client {client} at line {lines}."
+        )
     if project is not None:
         meta = (
             record.get("payload", {})
             if client == "codex" and record.get("type") == "session_meta"
             else {}
         )
+        if not isinstance(meta, dict):
+            raise UnsafeTranscript(f"Invalid session metadata at line {lines}.")
         root = meta.get("cwd") if client == "codex" else record.get("cwd")
         sid = meta.get("id") if client == "codex" else record.get("sessionId")
-        if (root and not Path(root).resolve().is_relative_to(project)) or (sid and sid != session):
-            raise ValueError(f"Source scope mismatch on line {lines}.")
+        if sid and sid != session:
+            raise UnsafeTranscript(f"Source scope mismatch on line {lines}.")
+        if root and (
+            not isinstance(root, str)
+            or not Path(root).is_absolute()
+            or not Path(root).resolve().is_relative_to(project)
+        ):
+            if client == "codex":
+                raise UnsafeTranscript(f"Source scope mismatch on line {lines}.")
+            raise ValueError(f"Record outside project on line {lines}.")
     parts, ignored = decode(client, record, include_tools)
     for part in parts:
         part.details.update(at=record.get("timestamp"), line=lines)
-    return parts, ignored
+    if not split:
+        return parts, ignored
+    result = []
+    for part in parts:
+        if part.objects or len(part.text) <= MAX_MESSAGE_CHARS:
+            result.append(part)
+            continue
+        for start in range(0, len(part.text), MAX_MESSAGE_CHARS):
+            details = part.details | {"text_offset": start, "original_length": len(part.text)}
+            result.append(Part(part.kind, part.text[start : start + MAX_MESSAGE_CHARS], details))
+    return result, ignored
+
+
+def _lines(stream):
+    """Consume one record at a time, retaining only a digest for oversized lines."""
+    while raw := stream.readline(MAX_LINE_BYTES + 1):
+        if len(raw) <= MAX_LINE_BYTES:
+            yield raw, None, raw.endswith(b"\n")
+            continue
+        checksum = hashlib.sha256(raw)
+        while raw and not raw.endswith(b"\n"):
+            raw = stream.readline(64 * 1024)
+            checksum.update(raw)
+        yield b"", checksum.hexdigest(), raw.endswith(b"\n")
+
+
+def _gap(sha: str, line: int) -> Part:
+    part = missing("Live record omitted. Review this line locally.")
+    part.details.update(line=line, omitted_line_sha256=sha)
+    return part
 
 
 def _ingest(
@@ -327,13 +409,26 @@ def _ingest(
                     "Source transcript was truncated or changed. Retain the old record and use a new session."
                 )
         pending = False
-        while raw := stream.readline():
-            if live and not raw.endswith(b"\n"):
+        for raw, oversized, complete in _lines(stream):
+            if live and not complete:
                 pending = True
                 break
             lines += 1
             offset = stream.tell()
-            parts, ignored = _parse_line(raw, lines, client, include_tools, project, session)
+            try:
+                if oversized:
+                    raise ValueError(f"Transcript line {lines} exceeds 48 MiB. Split the source.")
+                parts, ignored = _parse_line(raw, lines, client, include_tools, project, session)
+                for part in parts:
+                    # Catch malformed Unicode and non-finite metadata before any part is written.
+                    part.text.encode()
+                    encoded(part.details).encode()
+            except UnsafeTranscript:
+                raise
+            except (ValueError, TypeError, AttributeError, RecursionError):
+                if not live:
+                    raise
+                parts, ignored = [_gap(oversized or digest(raw), lines)], 0
             skipped += ignored
             for index, part in enumerate(parts):
                 result = store.append(
@@ -400,12 +495,41 @@ def audit(store: Store, path: Path, client: str, session: str) -> Json:
             (client, session),
         )
         lines = events = files = missed = skipped = 0
-        while raw := stream.readline():
+        omitted = {
+            json.loads(r[0])["line"]: json.loads(r[0])["omitted_line_sha256"]
+            for r in db.execute(
+                """SELECT details FROM events WHERE source=? AND session=? AND kind='gap'
+            AND json_extract(details,'$.omitted_line_sha256') IS NOT NULL""",
+                (client, session),
+            )
+        }
+        legacy = {
+            json.loads(r[0])["line"]
+            for r in db.execute(
+                """SELECT details FROM events
+            WHERE source=? AND session=? AND event_key GLOB 'line:*' AND length(content)>?""",
+                (client, session, MAX_MESSAGE_CHARS),
+            )
+        }
+        for raw, oversized, _ in _lines(stream):
             lines += 1
             try:
-                parts, ignored = _parse_line(
-                    raw, lines, client, bool(cursor["include_tools"]), None, session
-                )
+                if lines in omitted:
+                    if omitted[lines] != (oversized or digest(raw)):
+                        raise ValueError(f"Source mismatch at line {lines}.")
+                    parts, ignored = [_gap(omitted[lines], lines)], 0
+                elif oversized:
+                    raise ValueError(f"Transcript line {lines} exceeds 48 MiB.")
+                else:
+                    parts, ignored = _parse_line(
+                        raw,
+                        lines,
+                        client,
+                        bool(cursor["include_tools"]),
+                        None,
+                        session,
+                        split=lines not in legacy,
+                    )
             except (TypeError, AttributeError, RecursionError) as exc:
                 raise ValueError(f"Unsupported record at line {lines}.") from exc
             skipped += ignored

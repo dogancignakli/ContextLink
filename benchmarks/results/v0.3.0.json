@@ -1,0 +1,2385 @@
+{
+  "version": "0.3.0",
+  "date_utc": "2026-12-31",
+  "synthetic": true,
+  "baseline_commit": "92801252828ede50a88bf2c725311ce1c361d3bb",
+  "environment": {
+    "platform": "macOS arm64",
+    "processor": "Apple M3 Pro",
+    "memory_gib": 18,
+    "python": "3.14.7",
+    "sqlite": "3.53.1",
+    "packages": {
+      "mcp": "2.4.1",
+      "numpy": "2.6.0",
+      "onnxruntime": "1.32.0",
+      "tokenizers": "0.22.2",
+      "pytest": "9.2.0",
+      "ruff": "0.17.8",
+      "ty": "1.5.0"
+    }
+  },
+  "sha256": {
+    "uv.lock": "fcaa3f151831c56d61f5ffa55bfb1cf0a0799931974f384ac9d2f4a412f20414",
+    "benchmarks/attachments.py": "461ee575939d97a310e0a865bfb299ab6c592c5e8549038e5b058898466f4b9a",
+    "benchmarks/cases.py": "73b34085190caca147bd5b43eb306980c4f01ef68e2cc55b37004ff67b34cfa6",
+    "benchmarks/latency.py": "9740e4ab5cf88f74c50d25158680071f90d5646fc4d548209f85374157dd9b0c",
+    "benchmarks/memory.py": "f0ed0e091d21e63d7d973503f006e86661aeed7b70b6fb016a8850b9494ed624",
+    "benchmarks/quality.py": "5accca7ff0452760df0e133b79551b052da5e6036c0c9b47962faa3e2eb217ce",
+    "benchmarks/regressions.py": "a7da253e6eb5e1908e0ec4ae20fe66b205b546e4b98889b31139861a5b097e57",
+    "benchmarks/scale.py": "bdfc4ffc08b1c5f1dc4a5ff00e7b2d913e9ce523562c21c3f508c851f5ddc102"
+  },
+  "tests": {
+    "3.14.7/offline": {
+      "passed": 92,
+      "skipped": 5,
+      "failed": 0
+    },
+    "3.14.7/bge-m3": {
+      "passed": 97,
+      "skipped": 0,
+      "failed": 0
+    },
+    "3.14.7/e5-small": {
+      "passed": 97,
+      "skipped": 0,
+      "failed": 0
+    },
+    "3.12.14/offline": {
+      "passed": 91,
+      "skipped": 6,
+      "failed": 0
+    },
+    "3.12.14/bge-m3": {
+      "passed": 96,
+      "skipped": 1,
+      "failed": 0
+    },
+    "3.12.14/e5-small": {
+      "passed": 96,
+      "skipped": 1,
+      "failed": 0
+    }
+  },
+  "retrieval": {
+    "bge-m3": {
+      "mixed": {
+        "records": 24,
+        "queries": 16,
+        "lexical": {
+          "top1": 6,
+          "top3": 6,
+          "misses_at_1": [
+            {
+              "query": "Gönderiler hangi sebeple zamanında varamamıştı?",
+              "expected": 3,
+              "found": []
+            },
+            {
+              "query": "Başka bir model eski özetle kararımı ezmesin diye ne yaptık?",
+              "expected": 13,
+              "found": []
+            },
+            {
+              "query": "Neden ayrı bir veritabanı sunucusu kurmuyoruz?",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "İnternet olmadan raporları nasıl açabilirim?",
+              "expected": 24,
+              "found": []
+            },
+            {
+              "query": "Görsel tarafı niye ertelemiştik?",
+              "expected": 23,
+              "found": []
+            },
+            {
+              "query": "Hukukçular cevap vermeden mail atma demiştim",
+              "expected": 15,
+              "found": []
+            },
+            {
+              "query": "Raporlama servisi ADR-417 kararı neydi?",
+              "expected": 8,
+              "found": []
+            },
+            {
+              "query": "PR-841 ile ödeme tarafında ne değişti?",
+              "expected": 11,
+              "found": []
+            },
+            {
+              "query": "KAPPA denemesi nasıl sonuçlandı?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "Sunum şimdi hangi gün?",
+              "expected": 20,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 15,
+          "top3": 16,
+          "misses_at_1": [
+            {
+              "query": "E-posta taslağını müşteriye gönderme",
+              "expected": 15,
+              "found": [
+                16,
+                15,
+                19
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 16,
+          "top3": 16,
+          "misses_at_1": []
+        }
+      },
+      "opposites": {
+        "records": 16,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0,
+          "misses_at_1": [
+            {
+              "query": "Disk kopyası için neden henüz beklemeliyiz?",
+              "expected": 1,
+              "found": []
+            },
+            {
+              "query": "Kopyalama için şifrenin hazır olduğu kayıt",
+              "expected": 2,
+              "found": []
+            },
+            {
+              "query": "Hukuk izni gelmeden uygulamayı mağazaya koyma talimatım",
+              "expected": 3,
+              "found": []
+            },
+            {
+              "query": "Mobil uygulamayı yayımlama onayı geldi mi?",
+              "expected": 4,
+              "found": []
+            },
+            {
+              "query": "Dışa aktarmayı yasakladığımız not hangisiydi?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "İzin verilen anonim müşteri aktarımı",
+              "expected": 6,
+              "found": []
+            },
+            {
+              "query": "Raylı ulaşım rezervasyonu henüz yapılmamıştı",
+              "expected": 7,
+              "found": []
+            },
+            {
+              "query": "Yolculuk için bilet aldığımızı nerede söyledik?",
+              "expected": 8,
+              "found": []
+            },
+            {
+              "query": "Ödeme geçişi canlıya çıkışı engelliyordu",
+              "expected": 9,
+              "found": []
+            },
+            {
+              "query": "Ödeme geçişinden sonra engel kalktı",
+              "expected": 10,
+              "found": []
+            },
+            {
+              "query": "Hangi kontrolden dolayı sevkiyat bekletiliyordu?",
+              "expected": 11,
+              "found": []
+            },
+            {
+              "query": "Ürünleri dağıtıma çıkarmak için izin geldi mi?",
+              "expected": 12,
+              "found": []
+            },
+            {
+              "query": "Kırık yedek yüzünden belgeler hala kayıp",
+              "expected": 13,
+              "found": []
+            },
+            {
+              "query": "Raporları kurtarabildiğimiz yazışma",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "Tedarikçiyle anlaşmayı onaylamadığımızı bul",
+              "expected": 15,
+              "found": []
+            },
+            {
+              "query": "Tedarikçinin koşulları ne zaman kabul edildi?",
+              "expected": 16,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 16,
+          "top3": 16,
+          "misses_at_1": []
+        },
+        "hybrid": {
+          "top1": 16,
+          "top3": 16,
+          "misses_at_1": []
+        }
+      },
+      "cross_language": {
+        "records": 16,
+        "queries": 10,
+        "lexical": {
+          "top1": 0,
+          "top3": 0,
+          "misses_at_1": [
+            {
+              "query": "Neden uygulama içinde çalışan bir veritabanı seçmiştik?",
+              "expected": 1,
+              "found": []
+            },
+            {
+              "query": "Gece gözlerimiz yorulmasın diye hangi tasarım kararını aldık?",
+              "expected": 3,
+              "found": []
+            },
+            {
+              "query": "Uçakta hangi koltuğu ayırtmam gerekiyordu?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "Ortak toplantı notlarına hangi bilgileri yazmamı yasaklamıştık?",
+              "expected": 7,
+              "found": []
+            },
+            {
+              "query": "Yeni kargo etiketleri basılmadan önce hangi parçanın yenilenmesi gerekiyor?",
+              "expected": 9,
+              "found": []
+            },
+            {
+              "query": "How did we make the images available with no internet connection?",
+              "expected": 11,
+              "found": []
+            },
+            {
+              "query": "What made the photos load faster?",
+              "expected": 12,
+              "found": []
+            },
+            {
+              "query": "How should I tell two people with the same name apart?",
+              "expected": 13,
+              "found": []
+            },
+            {
+              "query": "What must be confirmed before shipping the parcel?",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "Who can see the decisions made at the meeting?",
+              "expected": 15,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 9,
+          "top3": 10,
+          "misses_at_1": [
+            {
+              "query": "How did we make the images available with no internet connection?",
+              "expected": 11,
+              "found": [
+                12,
+                11,
+                1
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 9,
+          "top3": 10,
+          "misses_at_1": [
+            {
+              "query": "How did we make the images available with no internet connection?",
+              "expected": 11,
+              "found": [
+                12,
+                11,
+                1
+              ]
+            }
+          ]
+        }
+      },
+      "identifiers": {
+        "records": 100,
+        "queries": 100,
+        "lexical": {
+          "top1": 100,
+          "top3": 100,
+          "misses_at_1": []
+        },
+        "semantic": {
+          "top1": 86,
+          "top3": 91,
+          "misses_at_1": [
+            {
+              "query": "PR-1007",
+              "expected": 8,
+              "found": [
+                10,
+                5,
+                8
+              ]
+            },
+            {
+              "query": "PR-1012",
+              "expected": 13,
+              "found": [
+                15,
+                14,
+                17
+              ]
+            },
+            {
+              "query": "PR-1017",
+              "expected": 18,
+              "found": [
+                17,
+                15,
+                14
+              ]
+            },
+            {
+              "query": "PR-1027",
+              "expected": 28,
+              "found": [
+                15,
+                22,
+                28
+              ]
+            },
+            {
+              "query": "PR-1037",
+              "expected": 38,
+              "found": [
+                35,
+                39,
+                40
+              ]
+            },
+            {
+              "query": "PR-1042",
+              "expected": 43,
+              "found": [
+                35,
+                39,
+                56
+              ]
+            },
+            {
+              "query": "PR-1052",
+              "expected": 53,
+              "found": [
+                52,
+                60,
+                55
+              ]
+            },
+            {
+              "query": "PR-1057",
+              "expected": 58,
+              "found": [
+                60,
+                55,
+                56
+              ]
+            },
+            {
+              "query": "PR-1062",
+              "expected": 63,
+              "found": [
+                65,
+                62,
+                63
+              ]
+            },
+            {
+              "query": "PR-1067",
+              "expected": 68,
+              "found": [
+                55,
+                75,
+                65
+              ]
+            },
+            {
+              "query": "PR-1077",
+              "expected": 78,
+              "found": [
+                80,
+                75,
+                79
+              ]
+            },
+            {
+              "query": "PR-1087",
+              "expected": 88,
+              "found": [
+                90,
+                88,
+                87
+              ]
+            },
+            {
+              "query": "PR-1092",
+              "expected": 93,
+              "found": [
+                90,
+                95,
+                93
+              ]
+            },
+            {
+              "query": "PR-1097",
+              "expected": 98,
+              "found": [
+                95,
+                100,
+                90
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 100,
+          "top3": 100,
+          "misses_at_1": []
+        }
+      },
+      "pooled": {
+        "records": 156,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0,
+          "misses_at_1": [
+            {
+              "query": "Which decision restricted reporting to the internal network?",
+              "expected": 8,
+              "found": []
+            },
+            {
+              "query": "Yazılım seçiminde sunucu gereksinimini ortadan kaldıran iki teknolojiyi saymıştık",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "İlk KAPPA çalışmasında kapasite hedefine ulaşıldı mı?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "Bir sonraki sunumun yeni saati kaç?",
+              "expected": 20,
+              "found": []
+            },
+            {
+              "query": "Which document format did we pick for offline reports?",
+              "expected": 24,
+              "found": []
+            },
+            {
+              "query": "Is there an instruction to wait for legal before contacting the customer?",
+              "expected": 15,
+              "found": []
+            },
+            {
+              "query": "Gece yarısını hangi şehre göre hesaplıyorduk?",
+              "expected": 6,
+              "found": []
+            },
+            {
+              "query": "Was I allowed to take two bags as hand luggage?",
+              "expected": 21,
+              "found": []
+            },
+            {
+              "query": "Göç çalışmaları bitmediği için üretime geçemediğimiz not nerede?",
+              "expected": 33,
+              "found": []
+            },
+            {
+              "query": "Who put the morning deliveries on hold pending inspection?",
+              "expected": 35,
+              "found": []
+            },
+            {
+              "query": "Müşteriye ait kayıtlar anonimleştirildikten sonra paylaşılabiliyordu",
+              "expected": 30,
+              "found": []
+            },
+            {
+              "query": "Hangi koşul sözleşmeyi imzalamamızı engelliyordu?",
+              "expected": 39,
+              "found": []
+            },
+            {
+              "query": "Why are the package stickers falling off in storage?",
+              "expected": 50,
+              "found": []
+            },
+            {
+              "query": "What's the technique for offline access to the pictures in a web browser?",
+              "expected": 51,
+              "found": []
+            },
+            {
+              "query": "Aynı ada sahip kişiler için hangi ikinci bilgiyi kontrol ediyoruz?",
+              "expected": 53,
+              "found": []
+            },
+            {
+              "query": "PR-1041 üzerindeki isteği bul",
+              "expected": 98,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 13,
+          "top3": 16,
+          "misses_at_1": [
+            {
+              "query": "Which decision restricted reporting to the internal network?",
+              "expected": 8,
+              "found": [
+                55,
+                8,
+                24
+              ]
+            },
+            {
+              "query": "Bir sonraki sunumun yeni saati kaç?",
+              "expected": 20,
+              "found": [
+                56,
+                20,
+                19
+              ]
+            },
+            {
+              "query": "Gece yarısını hangi şehre göre hesaplıyorduk?",
+              "expected": 6,
+              "found": [
+                46,
+                6,
+                56
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 14,
+          "top3": 16,
+          "misses_at_1": [
+            {
+              "query": "Which decision restricted reporting to the internal network?",
+              "expected": 8,
+              "found": [
+                55,
+                8,
+                24
+              ]
+            },
+            {
+              "query": "Bir sonraki sunumun yeni saati kaç?",
+              "expected": 20,
+              "found": [
+                56,
+                20,
+                19
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "e5-small": {
+      "mixed": {
+        "records": 24,
+        "queries": 16,
+        "lexical": {
+          "top1": 6,
+          "top3": 6,
+          "misses_at_1": [
+            {
+              "query": "Gönderiler hangi sebeple zamanında varamamıştı?",
+              "expected": 3,
+              "found": []
+            },
+            {
+              "query": "Başka bir model eski özetle kararımı ezmesin diye ne yaptık?",
+              "expected": 13,
+              "found": []
+            },
+            {
+              "query": "Neden ayrı bir veritabanı sunucusu kurmuyoruz?",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "İnternet olmadan raporları nasıl açabilirim?",
+              "expected": 24,
+              "found": []
+            },
+            {
+              "query": "Görsel tarafı niye ertelemiştik?",
+              "expected": 23,
+              "found": []
+            },
+            {
+              "query": "Hukukçular cevap vermeden mail atma demiştim",
+              "expected": 15,
+              "found": []
+            },
+            {
+              "query": "Raporlama servisi ADR-417 kararı neydi?",
+              "expected": 8,
+              "found": []
+            },
+            {
+              "query": "PR-841 ile ödeme tarafında ne değişti?",
+              "expected": 11,
+              "found": []
+            },
+            {
+              "query": "KAPPA denemesi nasıl sonuçlandı?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "Sunum şimdi hangi gün?",
+              "expected": 20,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 12,
+          "top3": 15,
+          "misses_at_1": [
+            {
+              "query": "Gönderiler hangi sebeple zamanında varamamıştı?",
+              "expected": 3,
+              "found": [
+                7,
+                20,
+                13
+              ]
+            },
+            {
+              "query": "Neden ayrı bir veritabanı sunucusu kurmuyoruz?",
+              "expected": 14,
+              "found": [
+                20,
+                9,
+                14
+              ]
+            },
+            {
+              "query": "İnternet olmadan raporları nasıl açabilirim?",
+              "expected": 24,
+              "found": [
+                7,
+                24,
+                9
+              ]
+            },
+            {
+              "query": "Sunum şimdi hangi gün?",
+              "expected": 20,
+              "found": [
+                19,
+                20,
+                7
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 13,
+          "top3": 15,
+          "misses_at_1": [
+            {
+              "query": "Gönderiler hangi sebeple zamanında varamamıştı?",
+              "expected": 3,
+              "found": [
+                7,
+                20,
+                13
+              ]
+            },
+            {
+              "query": "Neden ayrı bir veritabanı sunucusu kurmuyoruz?",
+              "expected": 14,
+              "found": [
+                20,
+                9,
+                14
+              ]
+            },
+            {
+              "query": "İnternet olmadan raporları nasıl açabilirim?",
+              "expected": 24,
+              "found": [
+                7,
+                24,
+                9
+              ]
+            }
+          ]
+        }
+      },
+      "opposites": {
+        "records": 16,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0,
+          "misses_at_1": [
+            {
+              "query": "Disk kopyası için neden henüz beklemeliyiz?",
+              "expected": 1,
+              "found": []
+            },
+            {
+              "query": "Kopyalama için şifrenin hazır olduğu kayıt",
+              "expected": 2,
+              "found": []
+            },
+            {
+              "query": "Hukuk izni gelmeden uygulamayı mağazaya koyma talimatım",
+              "expected": 3,
+              "found": []
+            },
+            {
+              "query": "Mobil uygulamayı yayımlama onayı geldi mi?",
+              "expected": 4,
+              "found": []
+            },
+            {
+              "query": "Dışa aktarmayı yasakladığımız not hangisiydi?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "İzin verilen anonim müşteri aktarımı",
+              "expected": 6,
+              "found": []
+            },
+            {
+              "query": "Raylı ulaşım rezervasyonu henüz yapılmamıştı",
+              "expected": 7,
+              "found": []
+            },
+            {
+              "query": "Yolculuk için bilet aldığımızı nerede söyledik?",
+              "expected": 8,
+              "found": []
+            },
+            {
+              "query": "Ödeme geçişi canlıya çıkışı engelliyordu",
+              "expected": 9,
+              "found": []
+            },
+            {
+              "query": "Ödeme geçişinden sonra engel kalktı",
+              "expected": 10,
+              "found": []
+            },
+            {
+              "query": "Hangi kontrolden dolayı sevkiyat bekletiliyordu?",
+              "expected": 11,
+              "found": []
+            },
+            {
+              "query": "Ürünleri dağıtıma çıkarmak için izin geldi mi?",
+              "expected": 12,
+              "found": []
+            },
+            {
+              "query": "Kırık yedek yüzünden belgeler hala kayıp",
+              "expected": 13,
+              "found": []
+            },
+            {
+              "query": "Raporları kurtarabildiğimiz yazışma",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "Tedarikçiyle anlaşmayı onaylamadığımızı bul",
+              "expected": 15,
+              "found": []
+            },
+            {
+              "query": "Tedarikçinin koşulları ne zaman kabul edildi?",
+              "expected": 16,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 9,
+          "top3": 13,
+          "misses_at_1": [
+            {
+              "query": "Kopyalama için şifrenin hazır olduğu kayıt",
+              "expected": 2,
+              "found": [
+                1,
+                6,
+                2
+              ]
+            },
+            {
+              "query": "Hukuk izni gelmeden uygulamayı mağazaya koyma talimatım",
+              "expected": 3,
+              "found": [
+                5,
+                6,
+                15
+              ]
+            },
+            {
+              "query": "Raylı ulaşım rezervasyonu henüz yapılmamıştı",
+              "expected": 7,
+              "found": [
+                13,
+                7,
+                11
+              ]
+            },
+            {
+              "query": "Ödeme geçişi canlıya çıkışı engelliyordu",
+              "expected": 9,
+              "found": [
+                13,
+                11,
+                14
+              ]
+            },
+            {
+              "query": "Ödeme geçişinden sonra engel kalktı",
+              "expected": 10,
+              "found": [
+                11,
+                14,
+                13
+              ]
+            },
+            {
+              "query": "Ürünleri dağıtıma çıkarmak için izin geldi mi?",
+              "expected": 12,
+              "found": [
+                11,
+                12,
+                6
+              ]
+            },
+            {
+              "query": "Tedarikçinin koşulları ne zaman kabul edildi?",
+              "expected": 16,
+              "found": [
+                12,
+                16,
+                5
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 9,
+          "top3": 13,
+          "misses_at_1": [
+            {
+              "query": "Kopyalama için şifrenin hazır olduğu kayıt",
+              "expected": 2,
+              "found": [
+                1,
+                6,
+                2
+              ]
+            },
+            {
+              "query": "Hukuk izni gelmeden uygulamayı mağazaya koyma talimatım",
+              "expected": 3,
+              "found": [
+                5,
+                6,
+                15
+              ]
+            },
+            {
+              "query": "Raylı ulaşım rezervasyonu henüz yapılmamıştı",
+              "expected": 7,
+              "found": [
+                13,
+                7,
+                11
+              ]
+            },
+            {
+              "query": "Ödeme geçişi canlıya çıkışı engelliyordu",
+              "expected": 9,
+              "found": [
+                13,
+                11,
+                14
+              ]
+            },
+            {
+              "query": "Ödeme geçişinden sonra engel kalktı",
+              "expected": 10,
+              "found": [
+                11,
+                14,
+                13
+              ]
+            },
+            {
+              "query": "Ürünleri dağıtıma çıkarmak için izin geldi mi?",
+              "expected": 12,
+              "found": [
+                11,
+                12,
+                6
+              ]
+            },
+            {
+              "query": "Tedarikçinin koşulları ne zaman kabul edildi?",
+              "expected": 16,
+              "found": [
+                12,
+                16,
+                5
+              ]
+            }
+          ]
+        }
+      },
+      "cross_language": {
+        "records": 16,
+        "queries": 10,
+        "lexical": {
+          "top1": 0,
+          "top3": 0,
+          "misses_at_1": [
+            {
+              "query": "Neden uygulama içinde çalışan bir veritabanı seçmiştik?",
+              "expected": 1,
+              "found": []
+            },
+            {
+              "query": "Gece gözlerimiz yorulmasın diye hangi tasarım kararını aldık?",
+              "expected": 3,
+              "found": []
+            },
+            {
+              "query": "Uçakta hangi koltuğu ayırtmam gerekiyordu?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "Ortak toplantı notlarına hangi bilgileri yazmamı yasaklamıştık?",
+              "expected": 7,
+              "found": []
+            },
+            {
+              "query": "Yeni kargo etiketleri basılmadan önce hangi parçanın yenilenmesi gerekiyor?",
+              "expected": 9,
+              "found": []
+            },
+            {
+              "query": "How did we make the images available with no internet connection?",
+              "expected": 11,
+              "found": []
+            },
+            {
+              "query": "What made the photos load faster?",
+              "expected": 12,
+              "found": []
+            },
+            {
+              "query": "How should I tell two people with the same name apart?",
+              "expected": 13,
+              "found": []
+            },
+            {
+              "query": "What must be confirmed before shipping the parcel?",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "Who can see the decisions made at the meeting?",
+              "expected": 15,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 2,
+          "top3": 6,
+          "misses_at_1": [
+            {
+              "query": "Neden uygulama içinde çalışan bir veritabanı seçmiştik?",
+              "expected": 1,
+              "found": [
+                11,
+                13,
+                12
+              ]
+            },
+            {
+              "query": "Gece gözlerimiz yorulmasın diye hangi tasarım kararını aldık?",
+              "expected": 3,
+              "found": [
+                12,
+                11,
+                16
+              ]
+            },
+            {
+              "query": "Uçakta hangi koltuğu ayırtmam gerekiyordu?",
+              "expected": 5,
+              "found": [
+                12,
+                5,
+                14
+              ]
+            },
+            {
+              "query": "Ortak toplantı notlarına hangi bilgileri yazmamı yasaklamıştık?",
+              "expected": 7,
+              "found": [
+                16,
+                15,
+                11
+              ]
+            },
+            {
+              "query": "Yeni kargo etiketleri basılmadan önce hangi parçanın yenilenmesi gerekiyor?",
+              "expected": 9,
+              "found": [
+                14,
+                9,
+                13
+              ]
+            },
+            {
+              "query": "How did we make the images available with no internet connection?",
+              "expected": 11,
+              "found": [
+                1,
+                11,
+                12
+              ]
+            },
+            {
+              "query": "How should I tell two people with the same name apart?",
+              "expected": 13,
+              "found": [
+                2,
+                14,
+                1
+              ]
+            },
+            {
+              "query": "What must be confirmed before shipping the parcel?",
+              "expected": 14,
+              "found": [
+                9,
+                14,
+                13
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 2,
+          "top3": 6,
+          "misses_at_1": [
+            {
+              "query": "Neden uygulama içinde çalışan bir veritabanı seçmiştik?",
+              "expected": 1,
+              "found": [
+                11,
+                13,
+                12
+              ]
+            },
+            {
+              "query": "Gece gözlerimiz yorulmasın diye hangi tasarım kararını aldık?",
+              "expected": 3,
+              "found": [
+                12,
+                11,
+                16
+              ]
+            },
+            {
+              "query": "Uçakta hangi koltuğu ayırtmam gerekiyordu?",
+              "expected": 5,
+              "found": [
+                12,
+                5,
+                14
+              ]
+            },
+            {
+              "query": "Ortak toplantı notlarına hangi bilgileri yazmamı yasaklamıştık?",
+              "expected": 7,
+              "found": [
+                16,
+                15,
+                11
+              ]
+            },
+            {
+              "query": "Yeni kargo etiketleri basılmadan önce hangi parçanın yenilenmesi gerekiyor?",
+              "expected": 9,
+              "found": [
+                14,
+                9,
+                13
+              ]
+            },
+            {
+              "query": "How did we make the images available with no internet connection?",
+              "expected": 11,
+              "found": [
+                1,
+                11,
+                12
+              ]
+            },
+            {
+              "query": "How should I tell two people with the same name apart?",
+              "expected": 13,
+              "found": [
+                2,
+                14,
+                1
+              ]
+            },
+            {
+              "query": "What must be confirmed before shipping the parcel?",
+              "expected": 14,
+              "found": [
+                9,
+                14,
+                13
+              ]
+            }
+          ]
+        }
+      },
+      "identifiers": {
+        "records": 100,
+        "queries": 100,
+        "lexical": {
+          "top1": 100,
+          "top3": 100,
+          "misses_at_1": []
+        },
+        "semantic": {
+          "top1": 93,
+          "top3": 98,
+          "misses_at_1": [
+            {
+              "query": "PR-1011",
+              "expected": 12,
+              "found": [
+                34,
+                12,
+                94
+              ]
+            },
+            {
+              "query": "PR-1030",
+              "expected": 31,
+              "found": [
+                94,
+                40,
+                29
+              ]
+            },
+            {
+              "query": "PR-1050",
+              "expected": 51,
+              "found": [
+                54,
+                58,
+                51
+              ]
+            },
+            {
+              "query": "PR-1085",
+              "expected": 86,
+              "found": [
+                84,
+                29,
+                59
+              ]
+            },
+            {
+              "query": "PR-1090",
+              "expected": 91,
+              "found": [
+                95,
+                91,
+                94
+              ]
+            },
+            {
+              "query": "PR-1092",
+              "expected": 93,
+              "found": [
+                94,
+                93,
+                95
+              ]
+            },
+            {
+              "query": "PR-1095",
+              "expected": 96,
+              "found": [
+                94,
+                96,
+                60
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 100,
+          "top3": 100,
+          "misses_at_1": []
+        }
+      },
+      "pooled": {
+        "records": 156,
+        "queries": 16,
+        "lexical": {
+          "top1": 0,
+          "top3": 0,
+          "misses_at_1": [
+            {
+              "query": "Which decision restricted reporting to the internal network?",
+              "expected": 8,
+              "found": []
+            },
+            {
+              "query": "Yazılım seçiminde sunucu gereksinimini ortadan kaldıran iki teknolojiyi saymıştık",
+              "expected": 14,
+              "found": []
+            },
+            {
+              "query": "İlk KAPPA çalışmasında kapasite hedefine ulaşıldı mı?",
+              "expected": 5,
+              "found": []
+            },
+            {
+              "query": "Bir sonraki sunumun yeni saati kaç?",
+              "expected": 20,
+              "found": []
+            },
+            {
+              "query": "Which document format did we pick for offline reports?",
+              "expected": 24,
+              "found": []
+            },
+            {
+              "query": "Is there an instruction to wait for legal before contacting the customer?",
+              "expected": 15,
+              "found": []
+            },
+            {
+              "query": "Gece yarısını hangi şehre göre hesaplıyorduk?",
+              "expected": 6,
+              "found": []
+            },
+            {
+              "query": "Was I allowed to take two bags as hand luggage?",
+              "expected": 21,
+              "found": []
+            },
+            {
+              "query": "Göç çalışmaları bitmediği için üretime geçemediğimiz not nerede?",
+              "expected": 33,
+              "found": []
+            },
+            {
+              "query": "Who put the morning deliveries on hold pending inspection?",
+              "expected": 35,
+              "found": []
+            },
+            {
+              "query": "Müşteriye ait kayıtlar anonimleştirildikten sonra paylaşılabiliyordu",
+              "expected": 30,
+              "found": []
+            },
+            {
+              "query": "Hangi koşul sözleşmeyi imzalamamızı engelliyordu?",
+              "expected": 39,
+              "found": []
+            },
+            {
+              "query": "Why are the package stickers falling off in storage?",
+              "expected": 50,
+              "found": []
+            },
+            {
+              "query": "What's the technique for offline access to the pictures in a web browser?",
+              "expected": 51,
+              "found": []
+            },
+            {
+              "query": "Aynı ada sahip kişiler için hangi ikinci bilgiyi kontrol ediyoruz?",
+              "expected": 53,
+              "found": []
+            },
+            {
+              "query": "PR-1041 üzerindeki isteği bul",
+              "expected": 98,
+              "found": []
+            }
+          ]
+        },
+        "semantic": {
+          "top1": 7,
+          "top3": 12,
+          "misses_at_1": [
+            {
+              "query": "Which decision restricted reporting to the internal network?",
+              "expected": 8,
+              "found": [
+                24,
+                9,
+                38
+              ]
+            },
+            {
+              "query": "Yazılım seçiminde sunucu gereksinimini ortadan kaldıran iki teknolojiyi saymıştık",
+              "expected": 14,
+              "found": [
+                13,
+                14,
+                23
+              ]
+            },
+            {
+              "query": "Bir sonraki sunumun yeni saati kaç?",
+              "expected": 20,
+              "found": [
+                19,
+                20,
+                56
+              ]
+            },
+            {
+              "query": "Göç çalışmaları bitmediği için üretime geçemediğimiz not nerede?",
+              "expected": 33,
+              "found": [
+                37,
+                38,
+                7
+              ]
+            },
+            {
+              "query": "Who put the morning deliveries on hold pending inspection?",
+              "expected": 35,
+              "found": [
+                36,
+                35,
+                49
+              ]
+            },
+            {
+              "query": "Hangi koşul sözleşmeyi imzalamamızı engelliyordu?",
+              "expected": 39,
+              "found": [
+                40,
+                39,
+                37
+              ]
+            },
+            {
+              "query": "What's the technique for offline access to the pictures in a web browser?",
+              "expected": 51,
+              "found": [
+                41,
+                34,
+                28
+              ]
+            },
+            {
+              "query": "Aynı ada sahip kişiler için hangi ikinci bilgiyi kontrol ediyoruz?",
+              "expected": 53,
+              "found": [
+                13,
+                53,
+                30
+              ]
+            },
+            {
+              "query": "PR-1041 üzerindeki isteği bul",
+              "expected": 98,
+              "found": [
+                99,
+                97,
+                104
+              ]
+            }
+          ]
+        },
+        "hybrid": {
+          "top1": 9,
+          "top3": 13,
+          "misses_at_1": [
+            {
+              "query": "Which decision restricted reporting to the internal network?",
+              "expected": 8,
+              "found": [
+                24,
+                9,
+                38
+              ]
+            },
+            {
+              "query": "Yazılım seçiminde sunucu gereksinimini ortadan kaldıran iki teknolojiyi saymıştık",
+              "expected": 14,
+              "found": [
+                13,
+                14,
+                23
+              ]
+            },
+            {
+              "query": "Göç çalışmaları bitmediği için üretime geçemediğimiz not nerede?",
+              "expected": 33,
+              "found": [
+                37,
+                38,
+                7
+              ]
+            },
+            {
+              "query": "Who put the morning deliveries on hold pending inspection?",
+              "expected": 35,
+              "found": [
+                36,
+                35,
+                49
+              ]
+            },
+            {
+              "query": "Hangi koşul sözleşmeyi imzalamamızı engelliyordu?",
+              "expected": 39,
+              "found": [
+                40,
+                39,
+                37
+              ]
+            },
+            {
+              "query": "What's the technique for offline access to the pictures in a web browser?",
+              "expected": 51,
+              "found": [
+                41,
+                34,
+                28
+              ]
+            },
+            {
+              "query": "Aynı ada sahip kişiler için hangi ikinci bilgiyi kontrol ediyoruz?",
+              "expected": 53,
+              "found": [
+                13,
+                53,
+                30
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "latency": {
+    "bge-m3": {
+      "records": 1000,
+      "queries_per_mode": 200,
+      "limit": 5,
+      "source_bytes": 602112,
+      "initial_index": {
+        "space": "fixture",
+        "through": 1000,
+        "head": 1000,
+        "pending_events": 0,
+        "passages": 1000,
+        "model": "Xenova/bge-m3:4de13258303883538bd53b696b452bf8099f0858:int8:cls-v1:256:32",
+        "selected_model": "Xenova/bge-m3:4de13258303883538bd53b696b452bf8099f0858:int8:cls-v1:256:32",
+        "rebuild_required": false,
+        "elapsed_ms": 15483.012
+      },
+      "indexed_bytes": 4730880,
+      "first_search_ms": {
+        "model_load": 791.628,
+        "identifier_filter": 0.079,
+        "index_sync": 5.293,
+        "query_embedding": 9.029,
+        "vector_search": 0.486,
+        "db_open": 0.522,
+        "lexical": 0.0,
+        "ranking": 0.21,
+        "previews": 0.416,
+        "total": 807.818
+      },
+      "lexical": {
+        "lexical": {
+          "p50_ms": 0.599,
+          "p95_ms": 0.876
+        },
+        "total": {
+          "p50_ms": 0.605,
+          "p95_ms": 0.882
+        }
+      },
+      "semantic": {
+        "model_load": {
+          "p50_ms": 0.005,
+          "p95_ms": 0.007
+        },
+        "index_sync": {
+          "p50_ms": 0.516,
+          "p95_ms": 0.658
+        },
+        "query_embedding": {
+          "p50_ms": 8.223,
+          "p95_ms": 14.858
+        },
+        "vector_search": {
+          "p50_ms": 0.184,
+          "p95_ms": 0.248
+        },
+        "db_open": {
+          "p50_ms": 0.462,
+          "p95_ms": 0.591
+        },
+        "lexical": {
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        },
+        "ranking": {
+          "p50_ms": 0.131,
+          "p95_ms": 0.161
+        },
+        "previews": {
+          "p50_ms": 0.242,
+          "p95_ms": 0.295
+        },
+        "total": {
+          "p50_ms": 10.032,
+          "p95_ms": 16.558
+        }
+      },
+      "hybrid": {
+        "model_load": {
+          "p50_ms": 0.005,
+          "p95_ms": 0.007
+        },
+        "identifier_filter": {
+          "p50_ms": 0.054,
+          "p95_ms": 0.072
+        },
+        "index_sync": {
+          "p50_ms": 0.477,
+          "p95_ms": 0.591
+        },
+        "query_embedding": {
+          "p50_ms": 7.832,
+          "p95_ms": 14.788
+        },
+        "vector_search": {
+          "p50_ms": 0.184,
+          "p95_ms": 0.305
+        },
+        "db_open": {
+          "p50_ms": 0.439,
+          "p95_ms": 0.518
+        },
+        "lexical": {
+          "p50_ms": 0.108,
+          "p95_ms": 1.483
+        },
+        "ranking": {
+          "p50_ms": 0.195,
+          "p95_ms": 0.234
+        },
+        "previews": {
+          "p50_ms": 0.255,
+          "p95_ms": 0.407
+        },
+        "total": {
+          "p50_ms": 10.432,
+          "p95_ms": 16.557
+        }
+      },
+      "mcp_hybrid": {
+        "connect_ms": 355.146,
+        "first_search_ms": 1132.783,
+        "p50_ms": 14.572,
+        "p95_ms": 21.782
+      }
+    },
+    "e5-small": {
+      "records": 1000,
+      "queries_per_mode": 200,
+      "limit": 5,
+      "source_bytes": 602112,
+      "initial_index": {
+        "space": "fixture",
+        "through": 1000,
+        "head": 1000,
+        "pending_events": 0,
+        "passages": 1000,
+        "model": "Xenova/multilingual-e5-small:761b726dd34fb83930e26aab4e9ac3899aa1fa78:int8:mean-v1:256:32",
+        "selected_model": "Xenova/multilingual-e5-small:761b726dd34fb83930e26aab4e9ac3899aa1fa78:int8:mean-v1:256:32",
+        "rebuild_required": false,
+        "elapsed_ms": 2159.139
+      },
+      "indexed_bytes": 2170880,
+      "first_search_ms": {
+        "model_load": 426.581,
+        "identifier_filter": 0.082,
+        "index_sync": 4.448,
+        "query_embedding": 1.571,
+        "vector_search": 0.304,
+        "db_open": 0.469,
+        "lexical": 0.001,
+        "ranking": 0.211,
+        "previews": 0.406,
+        "total": 434.193
+      },
+      "lexical": {
+        "lexical": {
+          "p50_ms": 0.615,
+          "p95_ms": 0.933
+        },
+        "total": {
+          "p50_ms": 0.621,
+          "p95_ms": 0.941
+        }
+      },
+      "semantic": {
+        "model_load": {
+          "p50_ms": 0.004,
+          "p95_ms": 0.009
+        },
+        "index_sync": {
+          "p50_ms": 0.495,
+          "p95_ms": 0.666
+        },
+        "query_embedding": {
+          "p50_ms": 1.672,
+          "p95_ms": 2.671
+        },
+        "vector_search": {
+          "p50_ms": 0.14,
+          "p95_ms": 0.245
+        },
+        "db_open": {
+          "p50_ms": 0.374,
+          "p95_ms": 0.613
+        },
+        "lexical": {
+          "p50_ms": 0.0,
+          "p95_ms": 0.0
+        },
+        "ranking": {
+          "p50_ms": 0.112,
+          "p95_ms": 0.188
+        },
+        "previews": {
+          "p50_ms": 0.21,
+          "p95_ms": 0.338
+        },
+        "total": {
+          "p50_ms": 3.0,
+          "p95_ms": 4.537
+        }
+      },
+      "hybrid": {
+        "model_load": {
+          "p50_ms": 0.003,
+          "p95_ms": 0.005
+        },
+        "identifier_filter": {
+          "p50_ms": 0.05,
+          "p95_ms": 0.075
+        },
+        "index_sync": {
+          "p50_ms": 0.485,
+          "p95_ms": 0.596
+        },
+        "query_embedding": {
+          "p50_ms": 1.431,
+          "p95_ms": 2.141
+        },
+        "vector_search": {
+          "p50_ms": 0.137,
+          "p95_ms": 0.245
+        },
+        "db_open": {
+          "p50_ms": 0.321,
+          "p95_ms": 0.442
+        },
+        "lexical": {
+          "p50_ms": 0.089,
+          "p95_ms": 1.456
+        },
+        "ranking": {
+          "p50_ms": 0.172,
+          "p95_ms": 0.213
+        },
+        "previews": {
+          "p50_ms": 0.222,
+          "p95_ms": 0.347
+        },
+        "total": {
+          "p50_ms": 3.179,
+          "p95_ms": 4.301
+        }
+      },
+      "mcp_hybrid": {
+        "connect_ms": 323.352,
+        "first_search_ms": 420.882,
+        "p50_ms": 4.867,
+        "p95_ms": 6.353
+      }
+    }
+  },
+  "regressions": {
+    "bge-m3": {
+      "baseline": {
+        "labels": {
+          "ambiguous": {
+            "rank": 3
+          },
+          "shared-65": {
+            "rank": 65
+          },
+          "shared-97": {
+            "rank": 66
+          },
+          "expansion-97": {
+            "rank": null
+          },
+          "identifier-97": {
+            "rank": 65
+          }
+        },
+        "unique": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 13.527,
+            "p95_ms": 14.43
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 11.032,
+            "p95_ms": 11.483
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 11.031,
+            "p95_ms": 11.758
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 13.343,
+            "p95_ms": 23.572
+          }
+        ],
+        "repeated": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 0,
+            "p50_ms": 19.358,
+            "p95_ms": 28.922
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 0,
+            "p50_ms": 16.526,
+            "p95_ms": 19.883
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 26,
+            "p50_ms": 13.511,
+            "p95_ms": 17.822
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 17,
+            "p50_ms": 14.666,
+            "p95_ms": 17.91
+          }
+        ]
+      },
+      "current": {
+        "labels": {
+          "ambiguous": {
+            "rank": 3,
+            "alias_rank": 1
+          },
+          "shared-65": {
+            "rank": 1
+          },
+          "shared-97": {
+            "rank": 1
+          },
+          "expansion-97": {
+            "rank": null,
+            "alias_rank": 1
+          },
+          "identifier-97": {
+            "rank": 1
+          }
+        },
+        "unique": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 13.347,
+            "p95_ms": 15.095
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 10.845,
+            "p95_ms": 12.816
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 11.096,
+            "p95_ms": 12.544
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 12.841,
+            "p95_ms": 14.729
+          }
+        ],
+        "repeated": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 30,
+            "detail_top3": 68,
+            "p50_ms": 12.802,
+            "p95_ms": 15.217
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 19,
+            "p50_ms": 11.168,
+            "p95_ms": 17.034
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 10.934,
+            "p95_ms": 13.906
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 10.866,
+            "p95_ms": 11.998
+          }
+        ]
+      }
+    },
+    "e5-small": {
+      "baseline": {
+        "labels": {
+          "ambiguous": {
+            "rank": 2
+          },
+          "shared-65": {
+            "rank": 65
+          },
+          "shared-97": {
+            "rank": 65
+          },
+          "expansion-97": {
+            "rank": 70
+          },
+          "identifier-97": {
+            "rank": 65
+          }
+        },
+        "unique": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 2.971,
+            "p95_ms": 3.528
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 2.695,
+            "p95_ms": 3.679
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 2.886,
+            "p95_ms": 3.459
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 2.805,
+            "p95_ms": 3.341
+          }
+        ],
+        "repeated": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 0,
+            "p50_ms": 3.119,
+            "p95_ms": 3.662
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 0,
+            "p50_ms": 2.843,
+            "p95_ms": 3.387
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 99,
+            "detail_top3": 100,
+            "p50_ms": 3.185,
+            "p95_ms": 4.786
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 0,
+            "detail_top3": 0,
+            "p50_ms": 3.891,
+            "p95_ms": 5.615
+          }
+        ]
+      },
+      "current": {
+        "labels": {
+          "ambiguous": {
+            "rank": 1,
+            "alias_rank": 1
+          },
+          "shared-65": {
+            "rank": 1
+          },
+          "shared-97": {
+            "rank": 1
+          },
+          "expansion-97": {
+            "rank": 16,
+            "alias_rank": 1
+          },
+          "identifier-97": {
+            "rank": 1
+          }
+        },
+        "unique": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 3.107,
+            "p95_ms": 3.84
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 2.797,
+            "p95_ms": 3.146
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 3.104,
+            "p95_ms": 3.845
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 3.072,
+            "p95_ms": 3.545
+          }
+        ],
+        "repeated": [
+          {
+            "prompt": "Hangi işlem {} numaralı değişiklikle yapıldı?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 53,
+            "detail_top3": 97,
+            "p50_ms": 3.343,
+            "p95_ms": 5.89
+          },
+          {
+            "prompt": "{} için ne değişmişti?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 12,
+            "detail_top3": 99,
+            "p50_ms": 2.787,
+            "p95_ms": 3.74
+          },
+          {
+            "prompt": "{} ödeme servisinde hangi değişikliği getirdi?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 2.771,
+            "p95_ms": 3.23
+          },
+          {
+            "prompt": "What was the payment service change in {}?",
+            "queries": 100,
+            "correct_code": 100,
+            "detail_top1": 100,
+            "detail_top3": 100,
+            "p50_ms": 2.925,
+            "p95_ms": 3.294
+          }
+        ]
+      }
+    }
+  },
+  "scale": [
+    {
+      "vectors": 1000,
+      "queries": 100,
+      "dimensions": 1024,
+      "k": 64,
+      "db_mib": 4.42,
+      "matrix_load_ms": 3.49,
+      "exact": {
+        "p50_ms": 0.101,
+        "p95_ms": 0.114
+      },
+      "topic_exact": {
+        "p50_ms": 0.102,
+        "p95_ms": 0.109
+      },
+      "fts_id": {
+        "p50_ms": 0.05,
+        "p95_ms": 0.053
+      },
+      "fts_common_topic": {
+        "p50_ms": 1.379,
+        "p95_ms": 1.401
+      },
+      "usearch": "2.26.6",
+      "ann_build_s": 0.134,
+      "ann_64": {
+        "p50_ms": 0.42,
+        "p95_ms": 0.44,
+        "recall@1": 1.0,
+        "recall@10": 0.984,
+        "recall@64": 0.9413
+      },
+      "ann_256": {
+        "p50_ms": 0.645,
+        "p95_ms": 0.732,
+        "recall@1": 1.0,
+        "recall@10": 0.99,
+        "recall@64": 0.9931
+      }
+    },
+    {
+      "vectors": 10000,
+      "queries": 100,
+      "dimensions": 1024,
+      "k": 64,
+      "db_mib": 43.07,
+      "matrix_load_ms": 31.61,
+      "exact": {
+        "p50_ms": 0.627,
+        "p95_ms": 0.725
+      },
+      "topic_exact": {
+        "p50_ms": 0.625,
+        "p95_ms": 0.863
+      },
+      "fts_id": {
+        "p50_ms": 0.037,
+        "p95_ms": 0.04
+      },
+      "fts_common_topic": {
+        "p50_ms": 5.414,
+        "p95_ms": 5.554
+      },
+      "usearch": "2.26.6",
+      "ann_build_s": 3.722,
+      "ann_64": {
+        "p50_ms": 0.508,
+        "p95_ms": 0.613,
+        "recall@1": 1.0,
+        "recall@10": 0.998,
+        "recall@64": 0.9975
+      },
+      "ann_256": {
+        "p50_ms": 2.079,
+        "p95_ms": 2.302,
+        "recall@1": 1.0,
+        "recall@10": 0.998,
+        "recall@64": 0.9981
+      }
+    },
+    {
+      "vectors": 100000,
+      "queries": 100,
+      "dimensions": 1024,
+      "k": 64,
+      "db_mib": 430.83,
+      "matrix_load_ms": 359.92,
+      "exact": {
+        "p50_ms": 5.652,
+        "p95_ms": 6.278
+      },
+      "topic_exact": {
+        "p50_ms": 5.351,
+        "p95_ms": 5.713
+      },
+      "fts_id": {
+        "p50_ms": 0.047,
+        "p95_ms": 0.051
+      },
+      "fts_common_topic": {
+        "p50_ms": 42.825,
+        "p95_ms": 54.473
+      },
+      "usearch": "2.26.6",
+      "ann_build_s": 31.175,
+      "ann_64": {
+        "p50_ms": 0.601,
+        "p95_ms": 0.839,
+        "recall@1": 0.97,
+        "recall@10": 0.963,
+        "recall@64": 0.9442
+      },
+      "ann_256": {
+        "p50_ms": 0.901,
+        "p95_ms": 1.214,
+        "recall@1": 1.0,
+        "recall@10": 0.999,
+        "recall@64": 0.9992
+      }
+    }
+  ],
+  "resident_mib": {
+    "method": "ps RSS per stdio process, two clients, 12 events, three queries each, 6 s idle policy, 8 s wait. Shared pages may be counted twice.",
+    "bge-m3": {
+      "after_resume": [
+        80.2,
+        78.9
+      ],
+      "after_search": [
+        883.0,
+        1564.1
+      ],
+      "after_idle": [
+        438.0,
+        454.1
+      ],
+      "after_reload_one": [
+        1319.8,
+        386.2
+      ]
+    },
+    "e5-small": {
+      "after_resume": [
+        79.0,
+        79.0
+      ],
+      "after_search": [
+        763.6,
+        762.6
+      ],
+      "after_idle": [
+        466.2,
+        447.9
+      ],
+      "after_reload_one": [
+        780.5,
+        447.9
+      ]
+    }
+  },
+  "attachment": {
+    "bytes": 33554432,
+    "unit": "ms",
+    "includes": "Local range read with block or file verification and base64 output. Complete payload verified after decoding. No MCP transport.",
+    "baseline": {
+      "limit": 24000,
+      "calls": 1399,
+      "total_ms": 33204.595,
+      "p50_ms": 23.779,
+      "p95_ms": 26.516
+    },
+    "same_limit": {
+      "limit": 24000,
+      "calls": 1399,
+      "total_ms": 5352.801,
+      "p50_ms": 4.042,
+      "p95_ms": 5.457
+    },
+    "larger_limit": {
+      "limit": 262144,
+      "calls": 128,
+      "total_ms": 528.566,
+      "p50_ms": 3.753,
+      "p95_ms": 5.436
+    }
+  },
+  "client_envelopes": {
+    "method": "Isolated CLI profiles with synthetic loopback API responses. One prompt and reply each. No live model inference.",
+    "codex-cli 0.180.0": {
+      "lines": 13,
+      "matched_events": 2,
+      "missing_parts": 0
+    },
+    "claude-code 2.1.358": {
+      "lines": 13,
+      "matched_events": 2,
+      "missing_parts": 0
+    }
+  }
+}

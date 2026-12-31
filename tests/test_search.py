@@ -133,7 +133,8 @@ def test_corrections_precede_sources_only_in_hybrid_with_stable_paging(store):
     note(store, "Sürüm PR-111", 1)
     note(store, "different salı", 2, "correction", [1])
     note(store, "different çarşamba", 3, "correction", [2])
-    note(store, "different belgeler", 4, "correction", [1], topic="other")
+    with pytest.raises(ValueError, match="same topic"):
+        note(store, "different belgeler", 4, "correction", [1], topic="other")
     engine = SearchEngine(store, encoder=Scripted())
     assert ids(engine.search("PR-111", mode="lexical", topic="main")) == [1]
     assert ids(engine.search("PR-111", mode="semantic", topic="main"))[0] == 1
@@ -276,3 +277,104 @@ def test_append_during_inference_does_not_mix_read_boundaries(store):
     current = engine.search("newword")
     assert current["through"] == 2 and current["matches"][0]["id"] == 2
     assert current["matches"][0]["via"] == ["lexical", "semantic"]
+
+
+def test_missing_model_degrades_in_steps_without_leaking_metadata(store, tmp_path):
+    engine = SearchEngine(store, directory=tmp_path / "absent")
+    note(store, "Raporlama servisini kapattık.", 1)
+    note(store, "Raporlama durumu", 2)
+    assert not ids(engine.search("raporlama servisi", mode="lexical"))
+    result = engine.search("raporlama servisi", limit=1)
+    assert result["lexical_strategy"] == "prefix" and ids(result) == [1]
+    assert ids(engine.search("raporlama servisi", limit=1, offset=1)) == []
+    partial = engine.search("raporlama tarihçesi")
+    assert partial["lexical_strategy"] == "partial" and set(ids(partial)) == {1, 2}
+    assert not ids(engine.search("references"))
+    assert not ids(engine.search("PR-404 raporlama"))
+    note(store, "PR-404 raporlama servisi", 3)
+    assert ids(engine.search("PR-404 için ne değişti?")) == [3]
+    assert ids(engine.search("raporlama servisi")) == [3]
+    assert engine.search("raporlama servisi")["lexical_strategy"] == "exact"
+
+
+def test_common_labels_are_not_identifiers_and_semantic_accepts_long_questions(store):
+    assert identifiers("H1 h4 mp3 V2 bge-m3") == []
+    assert identifiers("PR-123, PR-123, RFC.8021") == ["pr 123", "rfc 8021"]
+    note(store, "H1 cover different", 1)
+    note(store, "hourly report", 2)
+    engine = SearchEngine(store, encoder=Scripted())
+    reply = engine.search("H1 details?", explain=True)
+    assert ids(reply)[0] == 2 and "identifier_not_found" not in reply
+    assert ids(engine.search("report " * 30, mode="semantic"))[0] == 2
+
+
+def test_scoped_candidates_are_selected_before_top_k_even_outside_global_window(store):
+    class CaptureQuery(Scripted):
+        def query(self, text):
+            self.question = text
+            return super().query(text)
+
+    encoder = CaptureQuery()
+    note(store, "PR-207 entire explanation of the change in this service", 1)
+    for i in range(2, 100):
+        note(store, "PR-207 different", i)
+    for i in range(100, 200):
+        note(store, "unrelated but semantically close", i)
+    note(store, "PR-207 ignored", 200, topic="other")
+    engine = SearchEngine(store, encoder=encoder)
+    engine.index()
+    question = "PR-207 why?"
+    assert 1 not in ids(engine.search(question, topic="main", mode="semantic"))
+    response = engine.search(question, topic="main", explain=True)
+    assert encoder.question == "why?"
+    assert response["identifier_matches"] == 99 and ids(response)[0] == 1
+    assert all(i < 100 for i in ids(response))
+    ranking = response["matches"][0]["ranking"]
+    assert ranking["identifier_match"] and ranking["rrf"] is None
+    assert response["window_full"]
+    assert ids(engine.search(question, topic="other")) == [200]
+
+
+def test_aliases_have_one_pass_exact_tokens_and_only_one_workspace(store, tmp_path):
+    from contextlink.ranking import aliases, expand
+
+    aliases(store, "set", "H1", "hourly report")
+    aliases(store, "set", "hourly", "recursive")
+    with store.transaction() as db:
+        assert expand(db, "H1, h1. H10") == "hourly report, hourly report. H10"
+    with Store(tmp_path, "private").transaction() as db:
+        assert expand(db, "H1") == "H1"
+    note(store, "hourly report", 1)
+    note(store, "H1 cover", 2)
+    engine = SearchEngine(store, directory=tmp_path / "absent")
+    assert ids(engine.search("H1")) == [1]
+    assert ids(engine.search("H1", mode="lexical")) == [2]
+    assert store.read(2)["text"] == "H1 cover"
+    aliases(store, "remove", "h1")
+    assert ids(engine.search("H1")) == [2]
+    with pytest.raises(ValueError, match="one word"):
+        aliases(store, "set", "two words", "sample")
+
+
+def test_idle_unload_keeps_persisted_index_and_close_cancels_timer(store, monkeypatch):
+    created = []
+
+    def loader(*args):
+        created.append(Scripted())
+        return created[-1]
+
+    monkeypatch.setattr("contextlink.search.load_encoder", loader)
+    note(store, "test work", 1)
+    engine = SearchEngine(store, idle_seconds=60)
+    try:
+        assert ids(engine.search("work")) == [1]
+        assert engine.timer is not None and engine.encoder is created[0]
+        engine.timer.cancel()
+        engine.last_use -= 61
+        engine._expire()
+        assert engine.encoder is None and engine.matrix is None
+        assert ids(engine.search("work")) == [1]
+        assert len(created) == 2 and created[1].encoded == 0
+    finally:
+        engine.close()
+    assert engine.timer is None

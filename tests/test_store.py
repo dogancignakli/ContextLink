@@ -164,7 +164,11 @@ def test_intervening_correction_cannot_be_buried_by_a_stale_summary(db):
     )["id"]
     with pytest.raises(Conflict):
         record(db, "stale", "Implement both designs", kind="handoff", previous=old)
-    updated = record(db, "final", "Only first design", kind="handoff", previous=edit)["id"]
+    with pytest.raises(Conflict, match="Review corrections"):
+        record(db, "final", "Only first design", kind="handoff", previous=edit)
+    updated = record(
+        db, "final", "Only first design", kind="handoff", previous=edit, reviewed_corrections=[edit]
+    )["id"]
     assert db.resume()["handoff_id"] == updated
     assert db.resume()["recent_notes"][0]["id"] == edit
     assert db.history(kind="correction")["events"][0]["id"] == edit
